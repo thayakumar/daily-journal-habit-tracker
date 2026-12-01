@@ -235,3 +235,42 @@ test("direct photo uploads work without a key but arbitrary Drive files remain i
   assert.equal(b.get().features.skincareDirectPhotos, true);
   assert.equal(b.context.authorizeSkincarePhotos(), "skin-folder");
 });
+
+test("uploadedOnly photo read allows Turso-offloaded photos without a legacy SkincarePhotos row while blocking arbitrary Drive IDs", () => {
+  const w = createWorkspace();
+  w.skincare = skin();
+  w.updatedAt = 1;
+  const b = createBackend(w);
+  b.get();
+  const uploaded = b.post({
+    action: "uploadSkincarePhoto",
+    date,
+    angle: "left",
+    fileName: "turso-staged.jpg",
+    fileMimeType: "image/jpeg",
+    fileBase64: jpg,
+  });
+  assert.equal(uploaded.success, true, uploaded.error);
+  // Without uploadedOnly, legacy Apps Script requires the photo in SkincarePhotos
+  assert.equal(
+    b.post({ action: "getSkincarePhoto", fileId: uploaded.photo.fileId }).success,
+    false,
+  );
+  // With uploadedOnly (sent by Worker), SkincareUploads proves ownership
+  const read = b.post({
+    action: "getSkincarePhoto",
+    fileId: uploaded.photo.fileId,
+    uploadedOnly: true,
+  });
+  assert.equal(read.success, true, read.error);
+  assert.equal(read.base64, jpg);
+  // Arbitrary Drive IDs remain blocked even with uploadedOnly: true
+  assert.equal(
+    b.post({
+      action: "getSkincarePhoto",
+      fileId: "arbitrary-private-file",
+      uploadedOnly: true,
+    }).success,
+    false,
+  );
+});

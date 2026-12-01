@@ -20,6 +20,7 @@ import {
   secondaryClass,
   type Update,
 } from "./ui";
+import { FitnessOverviewTab } from "./FitnessOverviewTab";
 
 function SetNumberInput({
   label,
@@ -77,6 +78,7 @@ export function Fitness({
   today: string;
   logStorageReady?: boolean;
 }) {
+  const [view, setView] = useState<"daily" | "overview">("daily");
   const [date, setDate] = useState(today);
   const prevToday = useRef(today);
   useEffect(() => {
@@ -145,7 +147,67 @@ export function Fitness({
   const completed = data.fitness.completed.includes(date);
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
+      {/* Flush Top 2-Tab Underline Navigation Bar */}
+      <div className="border-b border-[#E7DDD0]">
+        <div
+          role="tablist"
+          aria-label="Fitness views"
+          className="grid grid-cols-2 sm:inline-flex sm:gap-1"
+        >
+          {(
+            [
+              { id: "daily", label: "Daily workout" },
+              { id: "overview", label: "Overview & stats" },
+            ] as const
+          ).map((t) => {
+            const active = view === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`fitness-tab-${t.id}`}
+                aria-selected={active}
+                aria-controls={`fitness-${t.id}`}
+                onClick={() => setView(t.id)}
+                className={`relative flex min-h-11 items-center justify-center whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition-colors min-[375px]:text-[13px] sm:px-5 sm:text-sm ${
+                  active
+                    ? "text-[#D95D39]"
+                    : "text-[#6E6358] hover:text-[#24201D]"
+                }`}
+              >
+                {t.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[#D95D39]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {view === "overview" ? (
+        <FitnessOverviewTab
+          data={data}
+          today={today}
+          onOpenDate={(d) => {
+            if (d <= today) {
+              setDate(d);
+              setView("daily");
+            }
+          }}
+        />
+      ) : (
+        <div
+          role="tabpanel"
+          id="fitness-daily"
+          aria-labelledby="fitness-tab-daily"
+          className="space-y-4"
+        >
       {/* Compact Session Bar */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-1.5 sm:flex-initial">
@@ -665,6 +727,8 @@ export function Fitness({
           )}
         </div>
       </Card>
+        </div>
+      )}
     </div>
   );
 }

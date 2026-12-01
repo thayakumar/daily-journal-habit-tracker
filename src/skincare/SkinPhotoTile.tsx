@@ -24,7 +24,7 @@ export function SkinPhotoTile({
     : "";
 
   useEffect(() => {
-    if (!fileId) return;
+    if (!fileId || cachedSkinPhoto(fileId)) return;
     let cancelled = false;
     const run = () => {
       void loadSkinPhoto(fileId)

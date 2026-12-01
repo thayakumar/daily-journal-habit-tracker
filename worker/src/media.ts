@@ -32,7 +32,7 @@ export async function offloadMediaById(
     return { offloaded: false, error: "GOOGLE_SCRIPT_URL not configured" };
   }
   const res = await db.execute(
-    `SELECT id, kind, name, mime_type, date, angle, base64, status
+    `SELECT id, kind, name, mime_type, date, angle, base64, drive_file_id, status
      FROM media_staging
      WHERE id = ?`,
     [id],
@@ -44,28 +44,67 @@ export async function offloadMediaById(
 
   try {
     if (row.kind === "skincare") {
-      const uploaded = await callAppsScriptPost(
-        env,
-        {
-          action: "uploadSkincarePhoto",
-          fileBase64: String(row.base64),
-          fileMimeType: String(row.mime_type),
-          fileName: String(row.name),
-          date: String(row.date || ""),
-          angle: String(row.angle || "front"),
-        },
-        fetchImpl,
-      );
-      const photo = uploaded.photo as { fileId?: string } | undefined;
-      if (!photo?.fileId) {
-        throw new Error("Drive did not return skincare fileId");
+      let driveFileId = row.drive_file_id ? String(row.drive_file_id) : "";
+      if (!driveFileId) {
+        const uploaded = await callAppsScriptPost(
+          env,
+          {
+            action: "uploadSkincarePhoto",
+            fileBase64: String(row.base64),
+            fileMimeType: String(row.mime_type),
+            fileName: String(row.name),
+            date: String(row.date || ""),
+            angle: String(row.angle || "front"),
+          },
+          fetchImpl,
+        );
+        const photo = uploaded.photo as { fileId?: string } | undefined;
+        if (!photo?.fileId) {
+          throw new Error("Drive did not return skincare fileId");
+        }
+        driveFileId = photo.fileId;
       }
-      // Wipe full base64 blob from Turso immediately once Google Drive confirms storage!
+
+      // Verify Drive readback succeeds before wiping base64 from Turso.
+      // Older Apps Script deployments reject reads not present in the legacy
+      // SkincarePhotos sheet; keeping base64 in Turso prevents broken photos.
+      let readbackOk = false;
+      let readbackError = "Drive readback verification failed";
+      try {
+        const verify = await callAppsScriptPost(
+          env,
+          { action: "getSkincarePhoto", fileId: driveFileId, uploadedOnly: true },
+          fetchImpl,
+        );
+        if (verify.success === true && verify.base64) {
+          readbackOk = true;
+        } else if (verify.error) {
+          readbackError = String(verify.error);
+        }
+      } catch (verifyErr) {
+        readbackError =
+          verifyErr instanceof Error ? verifyErr.message : readbackError;
+      }
+
+      if (!readbackOk) {
+        await db.execute(
+          `UPDATE media_staging
+           SET drive_file_id = ?, status = 'failed', error = ?
+           WHERE id = ? AND status != 'offloaded'`,
+          [driveFileId, readbackError.slice(0, 300), id],
+        );
+        return {
+          offloaded: false,
+          error: readbackError,
+        };
+      }
+
+      // Wipe full base64 blob from Turso once Drive upload & readback are confirmed!
       await db.execute(
         `UPDATE media_staging
          SET drive_file_id = ?, base64 = NULL, status = 'offloaded', error = '', offloaded_at = ?
          WHERE id = ?`,
-        [photo.fileId, new Date().toISOString(), id],
+        [driveFileId, new Date().toISOString(), id],
       );
       return { offloaded: true };
     }
@@ -294,7 +333,11 @@ export async function handleGetSkincarePhoto(
     if (row.drive_file_id) {
       const fromDrive = await callAppsScriptPost(
         env,
-        { action: "getSkincarePhoto", fileId: String(row.drive_file_id) },
+        {
+          action: "getSkincarePhoto",
+          fileId: String(row.drive_file_id),
+          uploadedOnly: true,
+        },
         fetchImpl,
       );
       return jsonResponse(fromDrive, origin);

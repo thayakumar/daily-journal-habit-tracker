@@ -1,7 +1,7 @@
 import { requestSkincarePhoto, uploadSkincarePhoto } from "../lib/sheets-api";
 import type { Angle, SkinPhoto } from "./model";
 
-const MAX_CACHED_PHOTOS = 18;
+const MAX_CACHED_PHOTOS = 45;
 const cache = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();
 
