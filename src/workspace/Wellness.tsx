@@ -239,7 +239,7 @@ export function Meals({
                 <tr
                   key={d}
                   className={`${
-                    d === activeDay ? "block" : "hidden md:table-row"
+                    d === activeDay ? "block md:table-row" : "hidden md:table-row"
                   } md:border-t md:border-[#EFE8DC] ${
                     d === today ? "md:bg-[#FBECE7]/35" : ""
                   }`}
