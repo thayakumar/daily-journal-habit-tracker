@@ -18,6 +18,7 @@ function createMockTursoAndDrive() {
   const mediaStaging = new Map();
   const driveFiles = new Map();
   let driveShouldFail = false;
+  let readbackRejects = false;
   let sheetSnapshot = null;
 
   function toHranaCell(val) {
@@ -161,11 +162,11 @@ function createMockTursoAndDrive() {
       return makeResult([], [], 1);
     }
 
-    if (normalized.startsWith("SELECT id, kind, name, mime_type, date, angle, base64, status FROM media_staging WHERE id = ?")) {
+    if (normalized.startsWith("SELECT id, kind, name, mime_type, date, angle, base64, drive_file_id, status FROM media_staging WHERE id = ?")) {
       const r = mediaStaging.get(args[0]);
       return makeResult(
-        ["id", "kind", "name", "mime_type", "date", "angle", "base64", "status"],
-        r ? [[r.id, r.kind, r.name, r.mime_type, r.date, r.angle, r.base64, r.status]] : [],
+        ["id", "kind", "name", "mime_type", "date", "angle", "base64", "drive_file_id", "status"],
+        r ? [[r.id, r.kind, r.name, r.mime_type, r.date, r.angle, r.base64, r.drive_file_id, r.status]] : [],
       );
     }
 
@@ -193,6 +194,16 @@ function createMockTursoAndDrive() {
         r.status = "offloaded";
         r.error = "";
         r.offloaded_at = args[1];
+      }
+      return makeResult([], [], r ? 1 : 0);
+    }
+
+    if (normalized.startsWith("UPDATE media_staging SET drive_file_id = ?, status = 'failed', error = ?")) {
+      const r = mediaStaging.get(args[2]);
+      if (r && r.status !== "offloaded") {
+        r.drive_file_id = args[0];
+        r.status = "failed";
+        r.error = args[1];
       }
       return makeResult([], [], r ? 1 : 0);
     }
@@ -284,6 +295,16 @@ function createMockTursoAndDrive() {
         );
       }
       if (payload.action === "getSkincarePhoto") {
+        if (readbackRejects || payload.uploadedOnly !== true) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error:
+                "Photo is not in the saved skincare journal yet. Wait for sync, then retry.",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
         const stored = driveFiles.get(payload.fileId);
         if (!stored) {
           return new Response(JSON.stringify({ success: false, error: "Not in Drive" }), { status: 404 });
@@ -316,6 +337,9 @@ function createMockTursoAndDrive() {
     driveFiles,
     setDriveShouldFail: (v) => {
       driveShouldFail = v;
+    },
+    setReadbackRejects: (v) => {
+      readbackRejects = v;
     },
     setSheetSnapshot: (snap) => {
       sheetSnapshot = snap;
@@ -631,4 +655,66 @@ test("Worker importFromSheets copies existing Google Sheets workspace and journa
   ).json();
   assert.equal(after.workspace.name, "Migrated Space");
   assert.equal(after.entries[0].habits.h1, true);
+});
+
+test("Skincare photo keeps base64 in Turso if Apps Script readback is not updated yet, then wipes cleanly on retry without duplicating Drive files", async () => {
+  resetWorkerRuntimeStateForTests();
+  const mock = createMockTursoAndDrive();
+  mock.setReadbackRejects(true);
+  const { ctx, flushBackground } = makeCtx();
+  const sampleBase64 = Buffer.from("photo-stays-safe").toString("base64");
+
+  const uploadRes = await handleWorkerRequest(
+    new Request("https://api.test/", {
+      method: "POST",
+      headers: { Origin: "https://thayakumar.github.io", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "uploadSkincarePhoto",
+        fileBase64: sampleBase64,
+        fileMimeType: "image/jpeg",
+        fileName: "safe.jpg",
+        date: "2026-12-01",
+        angle: "front",
+      }),
+    }),
+    ENV,
+    ctx,
+    mock.fetch,
+  );
+  const uploaded = await uploadRes.json();
+  assert.equal(uploaded.success, true);
+
+  await flushBackground();
+
+  const stagingId = uploaded.photo.fileId.slice("staged_".length);
+  const row = mock.mediaStaging.get(stagingId);
+  assert.equal(row.status, "failed");
+  assert.equal(row.base64, sampleBase64, "base64 must stay in Turso when Drive readback fails");
+  assert.ok(row.drive_file_id, "drive_file_id recorded to prevent duplicate upload");
+  assert.equal(mock.driveFiles.size, 1);
+
+  // Photo STILL loads from Turso despite Drive readback rejection
+  const midRead = await (
+    await handleWorkerRequest(
+      new Request("https://api.test/", {
+        method: "POST",
+        headers: { Origin: "https://thayakumar.github.io", "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "getSkincarePhoto", fileId: uploaded.photo.fileId }),
+      }),
+      ENV,
+      ctx,
+      mock.fetch,
+    )
+  ).json();
+  assert.equal(midRead.success, true);
+  assert.equal(midRead.base64, sampleBase64);
+
+  // Now Apps Script is updated: flush verifies readback without re-uploading a duplicate Drive file
+  mock.setReadbackRejects(false);
+  const db = new TursoClient(ENV.TURSO_DATABASE_URL, ENV.TURSO_AUTH_TOKEN, mock.fetch);
+  const flush = await flushPendingMedia(db, ENV, mock.fetch, 5, 0);
+  assert.equal(flush.offloaded, 1);
+  assert.equal(mock.driveFiles.size, 1, "retry must reuse existing drive_file_id instead of duplicating");
+  assert.equal(row.status, "offloaded");
+  assert.equal(row.base64, null);
 });

@@ -1199,6 +1199,7 @@ function doPost(e) {
         readSkinPhoto(
           SpreadsheetApp.getActiveSpreadsheet(),
           readPayload.fileId,
+          readPayload.uploadedOnly === true,
         ),
       );
   } catch (error) {
@@ -1973,21 +1974,21 @@ function uploadSkinPhoto(ss, p) {
     },
   };
 }
-function readSkinPhoto(ss, id) {
+function readSkinPhoto(ss, id, allowUploadedOnly) {
   if (typeof id !== "string" || !/^[\w-]{5,200}$/.test(id))
     throw new Error("Invalid photo identifier");
-  var registered = readTable(
-    ss,
-    "SkincarePhotos",
-    PLANNER_TABLES.SkincarePhotos,
-  ).some(function (r) {
-    return stringValue(r[3]) === id;
-  });
   var uploaded = readTable(ss, "SkincareUploads", SKIN_UPLOAD_HEADERS).some(
     function (r) {
       return stringValue(r[0]) === id;
     },
   );
+  var registered =
+    allowUploadedOnly === true ||
+    readTable(ss, "SkincarePhotos", PLANNER_TABLES.SkincarePhotos).some(
+      function (r) {
+        return stringValue(r[3]) === id;
+      },
+    );
   if (!registered || !uploaded)
     throw new Error(
       "Photo is not in the saved skincare journal yet. Wait for sync, then retry.",
