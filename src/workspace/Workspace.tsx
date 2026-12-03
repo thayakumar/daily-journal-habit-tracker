@@ -45,6 +45,7 @@ import {
 import { ListPanel, RoomErrorBoundary, RoomSkeleton } from "./ui";
 
 const Skincare = lazy(() => import("../skincare/Skincare"));
+const LoginVault = lazy(() => import("../vault/LoginVault"));
 const Finance = lazy(() => import("../finance/Finance"));
 
 function useToday() {
@@ -529,6 +530,7 @@ export default function WorkspaceApp() {
                 />
               </Suspense>
             )}
+            {tab === "vault" && <LoginVault cloudEnabled={fastBackend} />}
             {tab === "finance" && (
               <Suspense fallback={<RoomSkeleton label="Loading finance…" />}>
                 <Finance
@@ -556,7 +558,7 @@ export default function WorkspaceApp() {
                 <div className="border-b border-[#E7DDD0] lg:hidden">
                   <div
                     role="tablist"
-                    aria-label="Personal lists"
+                    aria-label="Todo lists"
                     className="grid grid-cols-4"
                   >
                     {(
@@ -609,7 +611,7 @@ export default function WorkspaceApp() {
                   >
                     <ListPanel
                       kind="personal"
-                      title="Personal to-do list"
+                      title="Todo list"
                       subtitle="Appointments, errands, and personal tasks."
                       data={data}
                       update={update}

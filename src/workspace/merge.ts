@@ -7,7 +7,7 @@ import {
 } from "../finance/portfolio-model.ts";
 import { emptySkincare, type SkinDay, type SkincareData } from "../skincare/model.ts";
 import type { Habit, Row } from "../lib/sheets-api";
-import type { JournalSnapshot, MealDay, Workspace } from "./model.ts";
+import type { JournalSnapshot, ListItem, MealDay, Workspace } from "./model.ts";
 
 function equal(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -22,6 +22,15 @@ function mergeScalar<T>(base: T | undefined, local: T, remote: T): T {
     if (equal(base, remote)) return local;
   }
   return local;
+}
+
+// Ranking on one device and editing/checking an item on another are independent changes.
+function mergeListItem(base: ListItem | undefined, local: ListItem, remote: ListItem): ListItem {
+  const field = <K extends keyof ListItem>(key: K): ListItem[K] => {
+    if (base && equal(base[key], local[key])) return remote[key];
+    return local[key];
+  };
+  return { ...local, kind: field("kind"), text: field("text"), done: field("done"), created: field("created"), due: field("due"), month: field("month"), priority: field("priority") };
 }
 
 function newestStamp<T extends { updatedAt?: string }>(local: T, remote: T): T {
@@ -426,7 +435,7 @@ export function mergeWorkspaces(
     version: 1,
     updatedAt: Math.max(Date.now(), local.updatedAt + 1, remote.updatedAt + 1),
     name: mergeScalar(b?.name, local.name, remote.name),
-    items: mergeById(b?.items, local.items, remote.items),
+    items: mergeById(b?.items, local.items, remote.items, mergeListItem),
     recurring: mergeById(b?.recurring, local.recurring, remote.recurring),
     events: mergeById(b?.events, local.events, remote.events),
     thoughts: mergeById(b?.thoughts, local.thoughts, remote.thoughts),

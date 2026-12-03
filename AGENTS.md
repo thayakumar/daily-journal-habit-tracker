@@ -9,6 +9,7 @@ My Space is a personal offline-first PWA workspace built with **React 19 + TypeS
 - `src/App.tsx` — Daily journal & habit state hook (`useJournal`) and legacy `Journal` wrapper component.
 - `src/lib/sheets-api.ts` — HTTP client for the Worker/Turso API (`VITE_API_URL`) with Apps Script fallback (`VITE_GOOGLE_SCRIPT_URL`).
 - `src/workspace/` — App shell, navigation, sync engine (`useWorkspace.ts`), 3-way merge (`merge.ts`), data models (`model.ts`, `vehicle-model.ts`), shared Clay Shelf UI primitives & `RoomErrorBoundary` (`ui.tsx`), plus rooms (`Overview.tsx`, `SettingsPanel.tsx`, `Habits.tsx`, `Calendar.tsx`, `Wellness.tsx`, `Fitness.tsx`, `Creativity.tsx`, `Vehicles.tsx`, `Vocabulary.tsx`).
+- `src/vault/` — Login Vault UI, client encryption and encrypted cache/sync; `worker/src/vault.ts` owns the separate authenticated `login-vault` database row. Never place unlocked vault records or keys in Workspace, planner exports, Sheets, or MCP.
 - `src/skincare/` — Skincare tracker (`Skincare.tsx`, `SkinOverviewTab.tsx`, `SkinProductsTab.tsx`, `SkinPhotoTile.tsx`, `model.ts`, `photos.ts`).
 - `src/finance/` — Personal finance rooms (`Finance.tsx`, `MonthlyBudget.tsx`, `Portfolio.tsx`, `portfolio/`, `components/`, `planning.ts`, `portfolio-model.ts`, `receipts.ts`, `statement-import.ts`, `legacy-import.ts`).
 - `worker/src/mcp/` — MCP Streamable HTTP server, owner collection catalog, revision-checked mutations, and generated MCP Apps HTML. `mcp-app/` is the UI source; run `npm run build:mcp-app` before Worker type-check/deploy.

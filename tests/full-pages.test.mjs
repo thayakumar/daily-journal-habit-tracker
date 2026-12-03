@@ -108,7 +108,7 @@ test("every remaining page writes its own table through the actual Apps Script c
     // Personal: all four independent lists.
     await navigate("personal");
     for (const [title, table] of [
-      ["Personal to-do list", "PersonalTasks"],
+      ["Todo list", "PersonalTasks"],
       ["Shopping wishlist", "ShoppingWishlist"],
       ["Groceries", "Groceries"],
       ["Watch & read", "WatchRead"],

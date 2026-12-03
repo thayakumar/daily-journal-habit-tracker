@@ -70,6 +70,7 @@ export interface JournalSnapshot {
 export type ItemKind =
   "work" | "personal" | "grocery" | "wishlist" | "watch" | "goal";
 export interface ListItem {
+  priority?: number;
   id: string;
   kind: ItemKind;
   text: string;
@@ -373,6 +374,7 @@ export function isWorkspace(value: unknown): value is Workspace {
       value.items,
       (r) =>
         text(r.id) &&
+        (r.priority === undefined || (Number.isInteger(r.priority) && Number(r.priority) >= 1)) &&
         ["work", "personal", "grocery", "wishlist", "watch", "goal"].includes(
           String(r.kind),
         ) &&
@@ -586,6 +588,7 @@ export function repairWorkspace(
       (r) =>
         object(r) &&
         text(r.id) &&
+        (r.priority === undefined || (Number.isInteger(r.priority) && Number(r.priority) >= 1)) &&
         ["work", "personal", "grocery", "wishlist", "watch", "goal"].includes(
           String(r.kind),
         ) &&

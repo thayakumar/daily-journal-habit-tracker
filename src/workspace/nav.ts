@@ -24,6 +24,7 @@ export interface NavEntry {
     | "dump"
     | "ideas"
     | "vocabulary"
+    | "vault"
     | "settings";
   label: string;
   group: NavGroupId;
@@ -35,7 +36,7 @@ export const NAV_GROUPS: readonly { id: NavGroupId; label: string }[] = [
   { id: "daily", label: "Daily" },
   { id: "wellbeing", label: "Wellbeing" },
   { id: "life", label: "Life & money" },
-  { id: "mind", label: "Mind" },
+  { id: "mind", label: "Brain dump" },
 ] as const;
 
 export const NAV: readonly NavEntry[] = [
@@ -52,13 +53,6 @@ export const NAV: readonly NavEntry[] = [
     group: "daily",
     asset: "habits",
     description: "Daily check-ins and recurring routines.",
-  },
-  {
-    id: "personal",
-    label: "Personal",
-    group: "daily",
-    asset: "personal",
-    description: "Errands, groceries, wishlist, and watch list.",
   },
   {
     id: "meals",
@@ -112,6 +106,13 @@ export const NAV: readonly NavEntry[] = [
     description: "Unfiltered notes whenever something crosses your mind.",
   },
   {
+    id: "personal",
+    label: "Todo",
+    group: "mind",
+    asset: "personal",
+    description: "Errands, groceries, wishlist, and watch list.",
+  },
+  {
     id: "ideas",
     label: "Ideas",
     group: "mind",
@@ -124,6 +125,14 @@ export const NAV: readonly NavEntry[] = [
     group: "mind",
     asset: "vocabulary",
     description: "New words, meanings, and examples to keep.",
+  },
+  {
+    id: "vault",
+    label: "Login Vault",
+    group: "life",
+    asset: "vault",
+    description:
+      "Passwords, usernames, and login details in your encrypted vault.",
   },
   {
     id: "settings",

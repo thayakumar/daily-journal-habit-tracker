@@ -14,7 +14,8 @@
     "test:new-pages": "node scripts/check-new-pages.mjs",
     "test:skincare": "node scripts/check-skincare.mjs",
     "build:mcp-app": "node scripts/build-mcp-app.mjs",
-    "test:mcp-app": "npm run build:mcp-app && node scripts/check-mcp-app.mjs"
+    "test:mcp-app": "npm run build:mcp-app && node scripts/check-mcp-app.mjs",
+    "test:vault-todo": "node scripts/check-vault-todo.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.5",

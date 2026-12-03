@@ -93,7 +93,7 @@ Exposed collections:
 - Vehicles: `vehicles`, `services`.
 - Skincare: `skin_days`, `skin_products`, `skin_habits`, `skin_checks`, `skin_photos` (metadata).
 
-Semantic actions: `habit_check`, `routine_check`, `create_cycle`, `sync_commitments`, `sync_balances`, `settings`. Core settings include workspace name, default salary-cycle start day, and fitness configuration. Retired prayer settings and browser-only preferences are not part of this connector.
+Semantic actions: `habit_check`, `routine_check`, `create_cycle`, `sync_commitments`, `sync_balances`, `settings`. Core settings include workspace name, default salary-cycle start day, and fitness configuration. Retired prayer settings and browser-only preferences are not part of this connector. The encrypted Login Vault is separate from planner data and is not exposed through MCP.
 
 Summary calculations reuse the website's portfolio, salary-cycle, and fitness functions. Values are recorded figures, not live bank or gold-price feeds. Portfolio current valuations do not need a salary-cycle ID; opening/closing snapshots retain the website's cycle rules.
 

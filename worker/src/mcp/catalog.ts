@@ -24,6 +24,7 @@ export const collections: Record<string, Collection> = {
     path: ["items"],
     schema: object({
       ...base,
+      priority: z.number().int().min(1).optional(),
       kind: z.enum([
         "personal",
         "grocery",
