@@ -1,3 +1,4 @@
+import { handleMcpRequest } from "./mcp/server.ts";
 import { TursoClient } from "./turso.ts";
 import {
   corsHeaders,
@@ -130,7 +131,8 @@ async function handlePost(
   }
 
   const action = String(payload.action || "");
-  if (action === "saveWorkspace") return handleSaveWorkspace(payload, db, origin);
+  if (action === "saveWorkspace")
+    return handleSaveWorkspace(payload, db, origin);
   if (action === "saveJournal") return handleSaveJournal(payload, db, origin);
   if (
     action === "saveEntries" ||
@@ -184,6 +186,20 @@ export async function handleWorkerRequest(
       null,
       403,
     );
+  }
+  if (new URL(request.url).pathname === "/mcp") {
+    try {
+      return await handleMcpRequest(request, env, fetchImpl);
+    } catch {
+      return jsonResponse(
+        {
+          error:
+            "MCP service unavailable. Read current records before retrying an uncertain write.",
+        },
+        origin,
+        500,
+      );
+    }
   }
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });

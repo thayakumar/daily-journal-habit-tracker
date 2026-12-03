@@ -11,6 +11,7 @@ My Space is a personal offline-first PWA workspace built with **React 19 + TypeS
 - `src/workspace/` — App shell, navigation, sync engine (`useWorkspace.ts`), 3-way merge (`merge.ts`), data models (`model.ts`, `vehicle-model.ts`), shared Clay Shelf UI primitives & `RoomErrorBoundary` (`ui.tsx`), plus rooms (`Overview.tsx`, `SettingsPanel.tsx`, `Habits.tsx`, `Calendar.tsx`, `Wellness.tsx`, `Fitness.tsx`, `Creativity.tsx`, `Vehicles.tsx`, `Vocabulary.tsx`).
 - `src/skincare/` — Skincare tracker (`Skincare.tsx`, `SkinOverviewTab.tsx`, `SkinProductsTab.tsx`, `SkinPhotoTile.tsx`, `model.ts`, `photos.ts`).
 - `src/finance/` — Personal finance rooms (`Finance.tsx`, `MonthlyBudget.tsx`, `Portfolio.tsx`, `portfolio/`, `components/`, `planning.ts`, `portfolio-model.ts`, `receipts.ts`, `statement-import.ts`, `legacy-import.ts`).
+- `worker/src/mcp/` — MCP Streamable HTTP server, owner collection catalog, revision-checked mutations, and generated MCP Apps HTML. `mcp-app/` is the UI source; run `npm run build:mcp-app` before Worker type-check/deploy.
 - `worker/src/` — Zero-dependency Cloudflare Worker edge API (`index.ts` router/cron, `state.ts` KV & Sheets import, `media.ts` Turso→Drive staging & offload, `turso.ts` HTTP SQL client, `types.ts`).
 - `tests/` — Node built-in test runner unit & DOM interaction tests (`npm test`).
 - `scripts/` — Playwright end-to-end verification scripts (`test:new-pages`, `test:skincare`, `test:portfolio`, `test:responsive`, `check-expense-edit.mjs`).

@@ -2,6 +2,7 @@ export interface WorkerEnv {
   TURSO_DATABASE_URL: string;
   TURSO_AUTH_TOKEN: string;
   GOOGLE_SCRIPT_URL?: string;
+  MCP_API_KEY?: string;
   ALLOWED_ORIGINS?: string;
 }
 

@@ -14,6 +14,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run build:mcp-app
+      - run: npx tsc -p mcp-app/tsconfig.json --noEmit
       - run: npm run lint
       - run: npx tsc -p worker/tsconfig.json --noEmit
       - run: npm test

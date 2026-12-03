@@ -28,3 +28,6 @@ dist-ssr
 
 # Test bundles and local scratch files
 work/
+
+# Generated self-contained MCP Apps UI
+worker/src/mcp/app-html.ts
