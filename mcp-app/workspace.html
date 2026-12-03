@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>My Space</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        color: #24201d;
+        background: #faf7f2;
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        padding: 18px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 5px;
+      }
+      p {
+        color: #6e6358;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+        box-sizing: border-box;
+      }
+      button,
+      select,
+      input {
+        min-height: 42px;
+        border: 1px solid #d9cfc2;
+        border-radius: 10px;
+        background: #fff;
+        padding: 8px 12px;
+        max-width: 100%;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      button:hover {
+        border-color: #d95d39;
+      }
+      form,
+      .toolbar,
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      select,
+      input {
+        flex: 1;
+        min-width: 130px;
+      }
+      label {
+        display: block;
+      }
+      #records {
+        display: grid;
+        gap: 8px;
+      }
+      .record {
+        text-align: left;
+        width: 100%;
+        padding: 12px;
+      }
+      .record strong {
+        display: block;
+      }
+      .record span {
+        display: block;
+        color: #6e6358;
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      pre {
+        overflow: auto;
+        max-height: 360px;
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      textarea {
+        width: 100%;
+        height: 240px;
+        border-radius: 10px;
+        border: 1px solid #d9cfc2;
+        padding: 12px;
+        font-family: monospace;
+      }
+      #status {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      #status[role="alert"] {
+        color: #a02b17;
+      }
+      #editor {
+        margin-top: 16px;
+        padding: 14px;
+        background: #fff;
+        border: 1px solid #d9cfc2;
+        border-radius: 12px;
+      }
+      #confirm-change {
+        min-height: initial;
+        min-width: initial;
+      }
+      #save {
+        background: #d95d39;
+        color: white;
+      }
+      #delete {
+        color: #a02b17;
+      }
+      details {
+        margin-top: 14px;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid #356651;
+        outline-offset: 2px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          background: #24201d;
+          color: #faf7f2;
+          color-scheme: dark;
+        }
+        button,
+        select,
+        input,
+        textarea,
+        #editor {
+          background: #302923;
+          color: #faf7f2;
+        }
+        p,
+        .record span {
+          color: #d9cfc2;
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>My Space</h1>
+    <p>Your planner, connected to this conversation.</p>
+    <form id="search-form">
+      <label for="collection">Collection</label
+      ><select id="collection">
+        __COLLECTION_OPTIONS__</select
+      ><input
+        id="search"
+        aria-label="Search records"
+        placeholder="Search records"
+      /><button type="submit">Search</button
+      ><button id="refresh" type="button">Refresh</button>
+    </form>
+    <div id="status" role="status" aria-live="polite">
+      Waiting for your planner results…
+    </div>
+    <div class="toolbar">
+      <button id="add">Add record</button
+      ><button id="schema">Field guide</button
+      ><button id="previous">Previous</button><button id="next">Next</button>
+    </div>
+    <div id="summary"></div>
+    <div id="records"></div>
+    <section id="editor" hidden>
+      <h2 id="editor-title">Edit record</h2>
+      <p>Edit the record fields below. Use Field guide for the exact schema.</p>
+      <label for="json">Record JSON</label
+      ><textarea id="json" spellcheck="false"></textarea
+      ><label
+        ><input id="confirm-change" type="checkbox" /> Apply this change</label
+      >
+      <div class="actions">
+        <button id="save">Save</button><button id="delete">Delete</button
+        ><button id="cancel">Cancel</button>
+      </div>
+    </section>
+    <details id="schema-details">
+      <summary>Collection field guide</summary>
+      <pre id="schema-text"></pre>
+    </details>
+    <script type="module">
+      __APP_SCRIPT__;
+    </script>
+  </body>
+</html>

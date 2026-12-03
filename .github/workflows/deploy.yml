@@ -26,6 +26,10 @@ jobs:
         with:
           node-version: 24
 
+      - run: npm ci
+
+      - run: npm run build:mcp-app
+
       - name: Deploy Cloudflare Worker and sync secrets
         id: deploy
         working-directory: worker
@@ -35,6 +39,7 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           GOOGLE_SCRIPT_URL: ${{ secrets.VITE_GOOGLE_SCRIPT_URL || vars.VITE_GOOGLE_SCRIPT_URL }}
+          MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "CLOUDFLARE_API_TOKEN not set; skipping Worker deploy."
@@ -60,6 +65,10 @@ jobs:
             printf '%s' "$GOOGLE_SCRIPT_URL" | npx --yes wrangler@4 secret put GOOGLE_SCRIPT_URL
           fi
 
+          if [ -n "$MCP_API_KEY" ]; then
+            printf '%s' "$MCP_API_KEY" | npx --yes wrangler@4 secret put MCP_API_KEY
+          fi
+
           echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
           echo "Deployed Worker at $WORKER_URL"
 
@@ -75,6 +84,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - run: npm run build:mcp-app
+
+      - run: npx tsc -p mcp-app/tsconfig.json --noEmit
 
       - run: npm run lint
 

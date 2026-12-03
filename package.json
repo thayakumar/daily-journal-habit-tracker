@@ -5,20 +5,25 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run build:mcp-app && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node tests/build.mjs && node --test tests/*.test.mjs",
+    "test": "npm run build:mcp-app && node tests/build.mjs && node --test tests/*.test.mjs",
     "test:responsive": "node scripts/check-responsive.mjs",
     "test:portfolio": "node scripts/check-portfolio.mjs",
     "test:new-pages": "node scripts/check-new-pages.mjs",
-    "test:skincare": "node scripts/check-skincare.mjs"
+    "test:skincare": "node scripts/check-skincare.mjs",
+    "build:mcp-app": "node scripts/build-mcp-app.mjs",
+    "test:mcp-app": "npm run build:mcp-app && node scripts/check-mcp-app.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "lucide-react": "^1.59.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tesseract.js": "^7.0.0"
+    "tesseract.js": "^7.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -26,6 +31,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "esbuild": "^0.28.2",
     "oxlint": "^1.88.0",
     "playwright": "^1.65.0",
     "react-test-renderer": "^19.3.1",
