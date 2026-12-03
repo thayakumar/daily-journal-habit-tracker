@@ -159,6 +159,7 @@ test("manual priority preserves independent lists, hidden completed records, old
   );
   assert.equal(isWorkspace(local), true);
   const remote = structuredClone(base);
+  remote.items.find(i => i.id === "c").text = "Edited on the other device";
   remote.ideas.push({ id: "idea", title: "Other device", url: "", note: "" });
   const merged = mergeWorkspaces(base, local, remote);
   assert.deepEqual(
@@ -166,6 +167,10 @@ test("manual priority preserves independent lists, hidden completed records, old
     ["c", "b", "a"],
   );
   assert.equal(merged.ideas.length, 1);
+  assert.equal(merged.items.find(i => i.id === "c").text, "Edited on the other device");
+  const reverse = mergeWorkspaces(base, remote, local);
+  assert.deepEqual(orderedList(reverse.items, "personal").map(i => i.id), ["c", "b", "a"]);
+  assert.equal(reverse.items.find(i => i.id === "c").text, "Edited on the other device");
   assert.equal(
     moveListItem(base.items, "personal", "a", undefined),
     base.items,
