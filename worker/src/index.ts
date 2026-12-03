@@ -1,3 +1,4 @@
+import { handleVaultRequest } from "./vault.ts";
 import { handleMcpRequest } from "./mcp/server.ts";
 import { TursoClient } from "./turso.ts";
 import {
@@ -206,6 +207,9 @@ export async function handleWorkerRequest(
   }
 
   try {
+    if (new URL(request.url).pathname === "/vault") {
+      return await handleVaultRequest(request, env, fetchImpl);
+    }
     const db = new TursoClient(
       env.TURSO_DATABASE_URL,
       env.TURSO_AUTH_TOKEN,

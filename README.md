@@ -74,3 +74,7 @@ See [mobile verification and daily workout storage](docs/MOBILE_AND_WORKOUTS.md)
 ## AI agents / MCP
 
 Connect Hermes or another MCP client over HTTP or stdio. The connector provides owner CRUD with revision checks and an optional interactive MCP Apps panel. See [MCP setup](docs/MCP_SETUP.md) for the one-time key setup and both Hermes configurations.
+
+## Login Vault and Todo
+
+[Login Vault and Todo guide](docs/LOGIN_VAULT_AND_TODO.md): encrypted login storage with its own backup, plus editable Todo/wishlist/grocery/watch lists with manual up/down priority controls.

@@ -353,7 +353,7 @@ export function Meals({
             </button>
             {added && (
               <span role="status" className="text-xs font-semibold text-[#356651]">
-                Added to Groceries in Personal.
+                Added to Groceries in Todo.
               </span>
             )}
           </div>

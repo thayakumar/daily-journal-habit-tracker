@@ -1,6 +1,7 @@
 export type ClayAssetName =
   | "habits"
   | "personal"
+  | "vault"
   | "skincare"
   | "fitness"
   | "finance"
