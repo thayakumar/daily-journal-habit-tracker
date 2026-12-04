@@ -5,16 +5,21 @@ import { type FinanceLedger } from "./model";
 import { type LedgerAction } from "./actions";
 import { statementLedgerActions } from "./statement-ledger";
 import { SelectField, Notice } from "./LedgerPrimitives";
+import { entryDependencies } from "./entry-plans";
 export function LedgerStatementImport({
   ledger,
   start,
   end,
   onSave,
+  choices = ledger,
+  commitmentIds = [],
 }: {
   ledger: FinanceLedger;
   start: string;
   end: string;
   onSave: (actions: LedgerAction[]) => void;
+  choices?: FinanceLedger;
+  commitmentIds?: string[];
 }) {
   const [accountId, setAccountId] = useState(""),
     [budgetId, setBudgetId] = useState(""),
@@ -40,7 +45,7 @@ export function LedgerStatementImport({
         Bulk statement import
       </summary>
       <Notice>
-        Choose the paying account and budget first, then review each extracted
+        Choose the paying account and optional spending limit first, then review each extracted
         expense. Income, own-account transfers and refunds must be recorded with
         their correct transaction type; they are not automatically treated as
         spending.
@@ -53,14 +58,14 @@ export function LedgerStatementImport({
           options={ledger.accounts}
         />
         <SelectField
-          label="Statement budget"
+          label="Statement spending limit (optional)"
           value={budgetId}
           onChange={setBudgetId}
-          options={ledger.budgets.filter(
+          options={choices.budgets.filter(
             (b) => !b.archived && b.start <= end && b.end >= start,
           )}
           required={false}
-          empty="Unbudgeted · included in total spending"
+          empty="Outside spending limits · included in total spending"
         />
       </div>
       <label className="flex gap-2 text-sm">
@@ -91,17 +96,26 @@ export function LedgerStatementImport({
             end,
           }}
           existing={existing}
+          categoryOptions={choices.categories.filter(c => c.kind === "expense" && !c.archived).map(c => c.name)}
+          commitments={choices.occurrences.filter(o => commitmentIds.includes(o.id) && o.kind === "expense" && o.state === "scheduled").map(o => ({id:o.id,name:o.name}))}
           onSave={(rows) =>
-            onSave(
-              statementLedgerActions(
-                ledger,
+            {
+              const transactions = statementLedgerActions(
+                choices,
                 rows,
                 accountId,
                 budgetId,
                 historical,
                 reason,
-              ),
-            )
+              );
+              const dependencies = new Map<string, LedgerAction>();
+              for (const action of transactions) {
+                if (action.type !== "create_transaction") continue;
+                for (const dependency of entryDependencies(ledger, choices, action.draft))
+                  dependencies.set(JSON.stringify(dependency), dependency);
+              }
+              onSave([...dependencies.values(), ...transactions]);
+            }
           }
         />
       ) : (

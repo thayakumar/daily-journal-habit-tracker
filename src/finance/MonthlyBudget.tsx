@@ -1,5 +1,5 @@
 import { financeRevision } from "./legacy-history";
-import { ledgerSummary, ledgerCategoryTotals } from "./ledger/calculations";
+import { ledgerSummary, ledgerCategoryTotals, budgetResult, occurrenceResult } from "./ledger/calculations";
 import { Metric, Notice } from "./ledger/LedgerPrimitives";
 import { useMemo, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
@@ -63,12 +63,12 @@ export function MonthlyBudget({
     () =>
       [
         ...new Set([
-          ...Object.values(Category),
+          ...(data.financeLedger ? data.financeLedger.categories.filter(c => c.kind === "expense" && !c.archived).map(c => c.name) : Object.values(Category)),
           ...(data.financeExpenses ?? []).map((e) => e.category),
           ...plan.rows.flatMap((r) => r.categories),
         ]),
       ].sort(),
-    [data.financeExpenses, plan.rows],
+    [data.financeExpenses, data.financeLedger, plan.rows],
   );
   const rows = useMemo(
     () => plan.rows.filter((r) => r.cycleId === selectedId),
@@ -80,8 +80,13 @@ export function MonthlyBudget({
     [cycle, plan, data.financeExpenses],
   );
   const budgetById = useMemo(
-    () => new Map((summary?.budgets ?? []).map((b) => [b.id, b])),
-    [summary],
+    () => new Map((summary?.budgets ?? []).map((b) => {
+      if (!data.financeLedger) return [b.id, b];
+      const ledgerBudget = data.financeLedger.budgets.find(x => x.id === `plan:${b.id}`);
+      const spent = ledgerBudget ? budgetResult(data.financeLedger, ledgerBudget.id).spentMinor / 100 : 0;
+      return [b.id, { ...b, spent, remaining: b.amount - spent }];
+    })),
+    [summary, data.financeLedger],
   );
 
   function openCycle(edit = false) {
@@ -439,8 +444,8 @@ export function MonthlyBudget({
                     kind === "balance"
                       ? "Enter balances for this cycle. These are snapshots, separate from your monthly surplus."
                       : kind === "budget"
-                        ? "Choose which expense categories count towards each budget."
-                        : undefined
+                        ? "Categories suggest a spending limit in quick entry. Spent follows the limit selected on each actual payment; outside-limit purchases do not use this allowance. For bulk imports, choose the statement spending limit."
+                        : kind === "commitment" ? "Expected bills, not payments. Record actual payments in Transactions → Commitments; the planned amount is never deducted twice." : undefined
                   }
                   action={
                     <button
@@ -479,7 +484,7 @@ export function MonthlyBudget({
                           <tr className="text-left text-xs text-[#8C8073]">
                             <th className="pb-3">Name</th>
                             <th className="pb-3 text-right">
-                              {kind === "budget" ? "Planned" : "Amount"}
+                              {kind === "budget" ? "Spending limit" : kind === "commitment" ? "Expected payment" : "Amount"}
                             </th>
                             {kind === "budget" && (
                               <>
@@ -507,6 +512,11 @@ export function MonthlyBudget({
                                     className="max-w-48 break-words py-3 pr-3 text-left font-medium text-[#3B342E]"
                                   >
                                     {row.name}
+                                    {kind === "commitment" && data.financeLedger && (() => {
+                                      const id = `plan:${row.id}`;
+                                      const paid = data.financeLedger.occurrences.some(o => o.id === id) ? occurrenceResult(data.financeLedger, id).paidMinor / 100 : 0;
+                                      return <span className="block text-xs font-normal text-[#356651]">Paid {money(paid)} · outstanding {money(Math.max(0, row.amount - paid))}</span>;
+                                    })()}
                                     {kind === "balance" && (
                                       <span className="block text-xs font-normal text-[#8C8073]">
                                         {row.liquid

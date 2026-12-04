@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { emptyLedger, isFinanceLedger } from "../src/finance/ledger/model.ts";
+import { entryLedger, entryDependencies } from "../src/finance/ledger/entry-plans.ts";
+import { applyLedgerAction as apply } from "../src/finance/ledger/actions.ts";
+import { accountBalance, budgetResult, occurrenceResult } from "../src/finance/ledger/calculations.ts";
+import { statementLedgerActions } from "../src/finance/ledger/statement-ledger.ts";
+const today = "2026-12-04";
+const plan = { defaultStartDay:26, cycles:[{id:"cycle",month:"2026-12",start:"2026-11-26",end:"2026-12-25"}], rows:[
+  {id:"rent",cycleId:"cycle",kind:"commitment",name:"Rent",amount:100,categories:[],liquid:false},
+  {id:"daily",cycleId:"cycle",kind:"budget",name:"Daily spending",amount:300,categories:["Groceries"],liquid:false},
+] };
+function fresh() { return apply(emptyLedger(), {type:"save_account",account:{id:"mae",name:"MAE",kind:"bank",openingDate:"2026-11-26",openingMinor:100000,openingCutoff:"start"}},today); }
+function save(l,draft) {const choices=entryLedger(l,plan);for(const a of [...entryDependencies(l,choices,draft),{type:"create_transaction",draft}])l=apply(l,a,today);return l;}
+test("monthly commitments and budgets are available without review; payments, corrections and reversals reconcile once",()=>{
+ let l=fresh();const choices=entryLedger(l,plan);
+ assert.equal(l.budgets.length,0);assert.equal(l.occurrences.length,0);
+ const commitment=choices.categories.find(c=>c.name==="Commitments");
+ const draft={id:"payment",requestId:"payment",kind:"expense",date:today,description:"Rent part",amountMinor:6000,accountId:"mae",categoryId:commitment.id,occurrenceId:"plan:rent"};
+ l=save(l,draft);assert.equal(isFinanceLedger(l),true);
+ assert.equal(occurrenceResult(l,"plan:rent").outstandingMinor,4000);
+ assert.equal(accountBalance(l,l.accounts[0],today),94000);
+ l=save(l,{...draft,id:"groceries",requestId:"groceries",amountMinor:3000,categoryId:"expense:0",occurrenceId:undefined,budgetId:"plan:daily"});
+ assert.equal(budgetResult(l,"plan:daily").remainingMinor,27000);
+ l=apply(l,{type:"edit_transaction",id:"payment",draft:{...draft,requestId:"edit",amountMinor:5000,reason:"Correct amount"}},today);
+ assert.equal(occurrenceResult(l,"plan:rent").outstandingMinor,5000);
+ assert.equal(accountBalance(l,l.accounts[0],today),92000);
+ l=apply(l,{type:"reverse_transaction",id:"payment",reason:"Mistaken payment"},today);
+ assert.equal(occurrenceResult(l,"plan:rent").outstandingMinor,10000);
+ assert.equal(accountBalance(l,l.accounts[0],today),97000);
+});
+test("bulk commitments link the monthly bill, skip everyday limits, and reject obsolete or archived categories",()=>{
+ let l=fresh();const choices=entryLedger(l,plan);
+ const row={id:"bulk",date:today,item:"Rent",amount:20,category:"Commitments",commitmentId:"plan:rent",receiptName:"",receiptUrl:"",createdAt:today+"T00:00:00Z"};
+ const actions=statementLedgerActions(choices,[row],"mae","plan:daily");
+ const draft=actions[0].draft;assert.equal(draft.budgetId,undefined);
+ for(const a of [...entryDependencies(l,choices,draft),...actions])l=apply(l,a,today);
+ assert.equal(occurrenceResult(l,"plan:rent").outstandingMinor,8000);
+ assert.equal(accountBalance(l,l.accounts[0],today),98000);
+ for(const a of actions)l=apply(l,a,today);
+ assert.equal(l.transactions.length,1);
+ assert.throws(()=>statementLedgerActions(choices,[{...row,category:"Grab/Transport/Fuel/Parking"}],"mae"),/current expense category/);
+ const archived=structuredClone(choices);archived.categories.find(c=>c.name==="Commitments").archived=true;
+ assert.throws(()=>statementLedgerActions(archived,[row],"mae"),/current expense category/);
+ assert.equal(new Set(entryLedger(archived,plan).categories.map(c=>c.id)).size,entryLedger(archived,plan).categories.length);
+});
+test("updated monthly amounts refresh choices while keeping actual payments and budget history",()=>{
+ let l=fresh();let choices=entryLedger(l,plan);
+ const draft={id:"payment",requestId:"payment",kind:"expense",date:today,description:"Rent",amountMinor:6000,accountId:"mae",categoryId:choices.categories.find(c=>c.name==="Commitments").id,occurrenceId:"plan:rent"};
+ l=save(l,draft);
+ const changed=structuredClone(plan);changed.rows[0].name="New rent amount";changed.rows[0].amount=120;
+ choices=entryLedger(l,changed);
+ assert.equal(occurrenceResult(choices,"plan:rent").outstandingMinor,6000);
+ assert.equal(l.occurrences[0].expectedMinor,10000);
+ const second={...draft,id:"second",requestId:"second",amountMinor:2000};
+ for(const a of [...entryDependencies(l,choices,second),{type:"create_transaction",draft:second}])l=apply(l,a,today);
+ assert.equal(occurrenceResult(l,"plan:rent").outstandingMinor,4000);
+ assert.equal(l.transactions.find(t=>t.id==="payment").amountMinor,6000);
+ assert.ok(l.history.some(h=>h.action==="save_occurrence" || h.entity==="occurrence"));
+});

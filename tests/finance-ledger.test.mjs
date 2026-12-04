@@ -463,6 +463,8 @@ test("reviewed statement batch posts to its selected bank and budget, and retry 
       createdAt: "2026-11-28T00:00:00Z",
     },
   ];
+  assert.throws(() => statementLedgerActions(l, rows, "Shopee", "large"), /current expense category/);
+  l = apply(l, { type: "save_category", category: { id: "custom-shop", name: "Custom shop", kind: "expense" } }, today);
   const actions = statementLedgerActions(l, rows, "Shopee", "large");
   for (const a of actions) l = apply(l, a, today);
   assert.equal(balance(l, "MAE"), 100000);

@@ -67,7 +67,7 @@ try {
     await d.getByRole("button", { name: "Save account" }).click();
     await d.waitFor({ state: "hidden" });
   }
-  await page.getByRole("button", { name: "Budgets", exact: true }).click();
+  await page.getByRole("button", { name: "Spending limits", exact: true }).click();
   for (const [name, kind, amount] of [
     ["Daily MAE", "daily", "600"],
     ["Large purchase", "oneoff", "2500"],
@@ -85,7 +85,7 @@ try {
   await page.getByRole("button", { name: "Transactions", exact: true }).click();
   async function tx(kind, amount, description, bank, extra = {}) {
     await page
-      .getByRole("button", { name: "Record transaction", exact: true })
+      .getByRole("button", { name: "Other transaction types / advanced entry", exact: true })
       .click();
     const d = page.getByRole("dialog");
     await d.getByLabel("Transaction type", { exact: true }).selectOption(kind);
@@ -111,7 +111,7 @@ try {
         .selectOption({ label: extra.category });
     if (extra.budget)
       await d
-        .getByLabel("Budget treatment", { exact: true })
+        .getByLabel("Count against spending limit (optional)", { exact: true })
         .selectOption({ label: extra.budget });
     await d
       .getByRole("button", { name: "Save transaction", exact: true })
@@ -133,6 +133,7 @@ try {
     budget: "Large purchase · One-off",
   });
   await tx("transfer", "500", "Move savings", "MAE", { to: "Shopee" });
+  await page.getByText("Cycle totals and account balances", { exact: true }).click();
   const body = await page.locator("body").innerText();
   assert.match(body, /4,050\.01/);
   assert.match(body, /3,300\.00/);
@@ -170,7 +171,7 @@ try {
     .getByLabel("Statement paying account", { exact: true })
     .selectOption({ label: "Shopee" });
   await page
-    .getByLabel("Statement budget", { exact: true })
+    .getByLabel("Statement spending limit (optional)", { exact: true })
     .selectOption({ label: "Large purchase" });
   await page
     .getByRole("button", {

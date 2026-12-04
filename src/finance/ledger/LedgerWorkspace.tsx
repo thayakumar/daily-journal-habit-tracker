@@ -1,4 +1,6 @@
 import { LedgerStatementImport } from "./LedgerStatementImport";
+import { QuickEntry } from "./QuickEntry";
+import { entryLedger, entryDependencies } from "./entry-plans";
 import { LegacyFinanceHistory } from "./LegacyFinanceHistory";
 import { Dialog } from "../../workspace/Dialog";
 import { receiptPreviewUrl } from "../receipts";
@@ -32,7 +34,7 @@ import {
   TRANSACTION_NAMES,
 } from "./LedgerTransactionDialog";
 import { LedgerSetupDialog, type SetupEntity } from "./LedgerSetupDialog";
-import { Metric, Notice } from "./LedgerPrimitives";
+import { Metric, Notice, SelectField } from "./LedgerPrimitives";
 export function LedgerWorkspace({
   data,
   update,
@@ -56,9 +58,24 @@ export function LedgerWorkspace({
   const [receipt, setReceipt] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const from = start ?? localDate().slice(0, 7) + "-01",
     to = end ?? localDate();
   const summary = ledgerSummary(ledger, from, to);
+  const choices = entryLedger(ledger, data.financePlanning);
+  const cycleId = data.financePlanning?.cycles.find(c => c.start === from && c.end === to)?.id;
+  const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
+  const budgetSuggestions = Object.fromEntries((data.financePlanning?.rows ?? []).filter(r => r.kind === "budget" && r.cycleId === cycleId).flatMap(r => r.categories.flatMap(name => choices.categories.filter(c => c.kind === "expense" && !c.archived && c.name === name).map(c => [c.id, `plan:${r.id}`]))));
+  function saveTransaction(draft: TransactionDraft) {
+    saveBatch([
+      ...entryDependencies(ledger, choices, draft),
+      ledger.transactions.some(t => t.id === draft.id)
+        ? { type: "edit_transaction", id: draft.id, draft }
+        : { type: "create_transaction", draft },
+    ]);
+    setEdit(undefined);
+  }
   function act(action: LedgerAction) {
     const next = applyLedgerAction(ledger, action);
     update((s) => {
@@ -158,6 +175,8 @@ export function LedgerWorkspace({
       (t) =>
         t.date >= from &&
         t.date <= to &&
+        (!typeFilter || t.kind === typeFilter) &&
+        (!categoryFilter || t.allocations.some(a => a.categoryId === categoryFilter)) &&
         `${t.description} ${t.kind} ${t.allocations.map((a) => ledger.categories.find((c) => c.id === a.categoryId)?.name ?? "").join(" ")}`
           .toLowerCase()
           .includes(search.toLowerCase()),
@@ -190,7 +209,9 @@ export function LedgerWorkspace({
           Actual income, spending and movements · {from} to {to}. Balance cards
           are as of {to}. Plans never reduce balances until paid.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <details className="rounded-xl border border-[#E7DDD0] p-3">
+        <summary className="cursor-pointer font-semibold text-sm">Cycle totals and account balances</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric
             title="Actual income"
             value={summary.incomeMinor}
@@ -220,6 +241,7 @@ export function LedgerWorkspace({
             }
           />
         </div>
+        </details>
         <div className="flex flex-wrap gap-2">
           {[
             "transactions",
@@ -236,7 +258,7 @@ export function LedgerWorkspace({
               className={section === s ? primaryClass : secondaryClass}
               onClick={() => setSection(s)}
             >
-              {s[0].toUpperCase() + s.slice(1)}
+              {s === "budgets" ? "Spending limits" : s === "plans" ? "Scheduled payments" : s[0].toUpperCase() + s.slice(1)}
             </button>
           ))}
         </div>
@@ -244,13 +266,14 @@ export function LedgerWorkspace({
       {error && <Notice error>{error}</Notice>}
       {section === "transactions" && (
         <div className="rounded-2xl border border-[#E7DDD0] bg-white p-4 space-y-3">
+          <QuickEntry key={`${from}:${to}`} ledger={choices} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} start={from} end={to} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} />
           <div className="flex flex-wrap gap-2">
             <button
               className={primaryClass}
               disabled={!ledger.accounts.length}
               onClick={() => setEdit(null)}
             >
-              Record transaction
+              Other transaction types / advanced entry
             </button>
             <button
               className={secondaryClass}
@@ -267,10 +290,15 @@ export function LedgerWorkspace({
           )}
           <LedgerStatementImport
             ledger={ledger}
+            choices={choices}
+            commitmentIds={commitmentIds}
             start={from}
             end={to}
             onSave={saveBatch}
           />
+          <h3 className="pt-3 text-xl font-bold">Expense &amp; Income History</h3>
+          <div className="grid gap-3 sm:grid-cols-3 items-end">
+          <div>
           <input
             className={inputClass}
             aria-label="Search ledger transactions"
@@ -278,6 +306,10 @@ export function LedgerWorkspace({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          </div>
+          <SelectField label="History category" value={categoryFilter} onChange={setCategoryFilter} options={ledger.categories} required={false} empty="All categories" />
+          <SelectField label="History transaction type" value={typeFilter} onChange={setTypeFilter} options={Object.entries(TRANSACTION_NAMES).map(([id,name])=>({id,name}))} required={false} empty="Income and all transaction types" />
+          </div>
           {outside > 0 && (
             <details className="rounded-xl border border-[#E7DDD0] p-3">
               <summary className="cursor-pointer text-sm">
@@ -525,8 +557,9 @@ export function LedgerWorkspace({
             Add budget
           </button>
           <Notice>
-            Set up a daily envelope and a separate one-off purchase envelope.
-            Unbudgeted spending remains in total spending.
+            Spending limits are optional envelopes, such as groceries or a one-off purchase.
+            Monthly Budget limits are available automatically in quick entry. This section is for additional limits.
+            Assign a payment to one limit to track its remaining amount. Outside-limit spending still counts in total spending; a limit never changes a bank balance.
           </Notice>
           {ledger.budgets.map((b) => {
             const result = budgetResult(ledger, b.id);
@@ -561,6 +594,7 @@ export function LedgerWorkspace({
       )}
       {section === "plans" && (
         <div className="space-y-3">
+          <Notice>Scheduled payments are expected income or bills, not actual transactions. Monthly Budget commitments appear automatically in quick entry under Commitments. A recorded payment reduces the outstanding amount; the plan itself never deducts money.</Notice>
           <button className={secondaryClass} onClick={reviewPlans}>
             Review this cycle’s Monthly Budget plans
           </button>
@@ -710,17 +744,11 @@ export function LedgerWorkspace({
       )}
       {edit !== undefined && (
         <LedgerTransactionDialog
-          ledger={ledger}
+          ledger={choices}
           initial={edit ?? undefined}
           receiptReady={receiptReady}
           financeResetId={data.financeReset?.id}
-          onSave={(draft) =>
-            act(
-              ledger.transactions.some((t) => t.id === draft.id)
-                ? { type: "edit_transaction", id: draft.id, draft }
-                : { type: "create_transaction", draft },
-            )
-          }
+          onSave={saveTransaction}
           onClose={() => setEdit(undefined)}
         />
       )}

@@ -362,7 +362,7 @@ export function LedgerTransactionDialog({
           )}
           {budgetRelevant && !splits.length && (
             <SelectField
-              label="Budget treatment"
+              label="Count against spending limit (optional)"
               value={draft.budgetId ?? ""}
               required={false}
               empty="Unbudgeted · still included in total spending"
@@ -431,7 +431,7 @@ export function LedgerTransactionDialog({
             ]}
           />
           <SelectField
-            label="Linked planned occurrence"
+            label="Link an expected bill or income (optional)"
             value={draft.occurrenceId ?? ""}
             onChange={(occurrenceId) => setDraft({ ...draft, occurrenceId })}
             options={ledger.occurrences
