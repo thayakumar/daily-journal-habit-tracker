@@ -1,3 +1,4 @@
+import { readStateRows } from "./state.ts";
 import type { TursoClient } from "./turso.ts";
 import { jsonResponse } from "./http.ts";
 interface ReceiptMedia {
@@ -74,6 +75,17 @@ export async function restoreFinanceMedia(
       },
       origin,
       400,
+    );
+  const saved = (await readStateRows(db)).get("workspace");
+  const reset = saved ? JSON.parse(saved.value).financeReset : undefined;
+  if (reset && rows.some((r) => r.createdAt < reset.at))
+    return jsonResponse(
+      {
+        success: false,
+        error: "Receipts from before the finance reset cannot be restored.",
+      },
+      origin,
+      409,
     );
   if (rows.length)
     await db.transaction(

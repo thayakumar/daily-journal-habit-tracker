@@ -1,3 +1,4 @@
+import { isFinanceReset, type FinanceReset } from "../finance/reset.ts";
 import type { FinanceLegacyRevision } from "../finance/legacy-history.ts";
 import {
   isFinanceLedger,
@@ -174,6 +175,7 @@ export interface FinanceExpense {
   createdAt: string;
 }
 export interface Workspace {
+  financeReset?: FinanceReset;
   skincare?: SkincareData;
   vehicles?: Vehicle[];
   vehicleServices?: VehicleService[];
@@ -310,6 +312,7 @@ export function isWorkspace(value: unknown): value is Workspace {
           "before" in r &&
           "after" in r,
       )) &&
+    (value.financeReset === undefined || isFinanceReset(value.financeReset)) &&
     (value.financeLedger === undefined ||
       isFinanceLedger(value.financeLedger)) &&
     (value.skincare === undefined || isSkincare(value.skincare)) &&
@@ -527,6 +530,8 @@ export function readJournal(): JournalSnapshot | null {
 export function diagnoseWorkspace(value: unknown): string[] {
   if (!object(value)) return ["root"];
   const issues: string[] = [];
+  if (value.financeReset !== undefined && !isFinanceReset(value.financeReset))
+    issues.push("financeReset");
   if (
     value.version !== 1 ||
     !Number.isFinite(value.updatedAt) ||

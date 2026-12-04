@@ -226,90 +226,18 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await fit("portfolio " + width);
   }
-  await page
-    .getByRole("button", { name: "Preview Sheet migration", exact: true })
-    .click();
-  await page.getByRole("dialog").waitFor();
-  await page
-    .getByLabel("Actual balance date (optional) · Nov 26", { exact: true })
-    .fill(today);
-  await page.getByLabel("Type · Legacy Bank").selectOption("bank");
-  await page
-    .getByRole("button", { name: "Import reviewed records", exact: true })
-    .click();
-  await settle();
-  assert.equal(backend.get().workspace.financePortfolio.accounts.length, 2);
-  assert.equal(backend.get().workspace.financeExpenses.length, 1);
-  await page.getByRole("tab", { name: "Legacy expenses", exact: true }).click();
-  await page
-    .getByRole("button", {
-      name: "Import screenshot / pasted text",
-      exact: true,
-    })
-    .click();
-  await page
-    .getByLabel("Extracted text (or paste transaction text)", { exact: true })
-    .fill(`${today} Coffee Shop -RM 12.50\n${today} Salary +RM 4,000.00`);
-  await page
-    .getByRole("button", { name: "Build review rows", exact: true })
-    .click();
-  assert.equal(await page.getByRole("checkbox").count(), 2);
-  await page.getByLabel("Import row 1", { exact: true }).check();
-  for (const width of [320, 390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await fit("OCR review " + width);
-  }
-  await page
-    .getByRole("button", { name: "Import 1 reviewed expenses", exact: true })
-    .click();
-  await settle();
-  assert.equal(backend.get().workspace.financeExpenses.length, 2);
-  assert.equal(
-    backend.get().workspace.financeExpenses.at(-1).receiptName,
-    "Bulk screenshot import · reviewed",
-  );
-  await page.getByText("Coffee Shop", { exact: true }).waitFor();
-  // Feed an actual rendered screenshot into the real browser OCR worker.
-  const imagePage = await context.newPage();
-  await imagePage.setContent(
-    `<html><body style="font:30px Arial;background:white;color:black;padding:35px;line-height:2"><b>TRANSACTIONS</b><div>${today} Coffee RM 12.50</div><div>${today} Groceries RM 44.20</div></body></html>`,
-  );
-  await imagePage.setViewportSize({ width: 1100, height: 340 });
-  fs.mkdirSync("work", { recursive: true });
-  await imagePage.screenshot({ path: "work/ocr-statement-fixture.png" });
-  await imagePage.close();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .getByRole("button", {
-      name: "Import screenshot / pasted text",
-      exact: true,
-    })
-    .click();
-  await page
-    .getByLabel("Transaction screenshot", { exact: true })
-    .setInputFiles("work/ocr-statement-fixture.png");
-  await page
-    .getByLabel("Description · row 1", { exact: true })
-    .waitFor({ timeout: 120000 });
-  assert.match(
-    await page.getByLabel("Description · row 1", { exact: true }).inputValue(),
-    /Coffee/i,
-  );
-  assert.equal(
-    await page.getByLabel("Amount (RM) · row 1", { exact: true }).inputValue(),
-    "12.50",
-  );
-  await page.screenshot({ path: "work/ocr-review-mobile.png", fullPage: true });
-  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+  assert.equal(await page.getByRole('tab',{name:'Legacy expenses',exact:true}).count(),0);
+  await page.getByRole('tab',{name:'Transactions',exact:true}).click();
+  await page.getByRole('heading',{name:'Money transactions'}).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify(
       {
         checks,
-        ocr: "real screenshot extracted",
+        ocr: "covered by check-finance-ledger.mjs",
         writes,
         calendarAndVehiclesReload: true,
-        migration: true,
+        legacyMigrationRemoved: true,
         standalonePortfolio: true,
         errors,
       },

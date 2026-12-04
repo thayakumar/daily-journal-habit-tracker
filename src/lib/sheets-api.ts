@@ -122,6 +122,7 @@ export async function saveWorkspace(
     action: "saveWorkspace",
     data,
     baseRevision,
+    financeResetId: data.financeReset?.id,
   });
   if (!result.workspaceRevision)
     throw new Error("Missing spreadsheet revision");
@@ -204,6 +205,7 @@ export function isConfigured(): boolean {
 
 export async function uploadFinanceReceipt(
   file: File,
+  financeResetId?:string,
 ): Promise<{ receiptUrl: string; receiptName: string }> {
   if (file.size > 10 * 1024 * 1024)
     throw new Error("Receipts must be smaller than 10 MB.");
@@ -221,6 +223,7 @@ export async function uploadFinanceReceipt(
   });
   const result = await postToScript({
     action: "uploadFinanceReceipt",
+    financeResetId,
     fileBase64,
     fileName: file.name,
     fileMimeType: file.type,

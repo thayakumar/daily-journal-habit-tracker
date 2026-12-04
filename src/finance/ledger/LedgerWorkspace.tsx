@@ -216,7 +216,7 @@ export function LedgerWorkspace({
             help={
               ledger.accounts.some((a) => a.openingDate > to)
                 ? "Some accounts have no reviewed opening balance for this date. Historical net worth cannot be inferred."
-                : `Reviewed ledger assets ${moneyMinor(summary.assetsMinor)} minus debt ${moneyMinor(summary.debtMinor)}. Legacy Portfolio snapshots are separate until reviewed.`
+                : `Reviewed ledger assets ${moneyMinor(summary.assetsMinor)} minus debt ${moneyMinor(summary.debtMinor)}. Other Portfolio observations are separate until linked.`
             }
           />
         </div>
@@ -241,13 +241,6 @@ export function LedgerWorkspace({
           ))}
         </div>
       </div>
-      {(data.financeExpenses?.length ?? 0) > 0 && (
-        <Notice>
-          Existing expenses remain in Expense Tracker and are not deducted again
-          from new opening balances. The new ledger totals include only reviewed
-          ledger entries. Historical recording requires an explicit review note.
-        </Notice>
-      )}
       {error && <Notice error>{error}</Notice>}
       {section === "transactions" && (
         <div className="rounded-2xl border border-[#E7DDD0] bg-white p-4 space-y-3">
@@ -690,75 +683,6 @@ export function LedgerWorkspace({
       {section === "history" && (
         <div className="rounded-xl bg-white border p-4 space-y-3">
           <LegacyFinanceHistory data={data} update={update} />
-          <details>
-            <summary>
-              Review historical expenses without replaying opening balances
-            </summary>
-            <p className="text-sm">
-              Choose the actual paying account and confirm whether it is already
-              included in the opening balance. Nothing is imported
-              automatically.
-            </p>
-            {(data.financeExpenses ?? [])
-              .filter(
-                (e) => !ledger.transactions.some((t) => t.legacyId === e.id),
-              )
-              .map((e) => (
-                <button
-                  className={secondaryClass}
-                  key={e.id}
-                  onClick={() =>
-                    setEdit({
-                      id: uid(),
-                      requestId: uid(),
-                      legacyId: e.id,
-                      date: e.date,
-                      description: e.item,
-                      kind: "expense",
-                      accountId: "",
-                      amountMinor: Math.round(e.amount * 100),
-                      categoryId:
-                        ledger.categories.find(
-                          (c) =>
-                            c.kind === "expense" &&
-                            c.name.toLowerCase() === e.category.toLowerCase(),
-                        )?.id ?? "expense:11",
-                      balanceMode: "already_in_opening",
-                      receiptUrl: e.receiptUrl,
-                      receiptName: e.receiptName,
-                      reason: "",
-                    })
-                  }
-                >
-                  {e.date} · {e.item} · {moneyMinor(Math.round(e.amount * 100))}
-                </button>
-              ))}
-          </details>
-          {(data.financeIgnoredImports ?? []).length > 0 && (
-            <details>
-              <summary>
-                Deleted imports · allow selected records to be imported again
-              </summary>
-              {data.financeIgnoredImports?.map((id) => (
-                <div key={id} className="break-all text-xs">
-                  {id}
-                  <button
-                    className={secondaryClass}
-                    onClick={() =>
-                      update((s) => ({
-                        ...s,
-                        financeIgnoredImports: (
-                          s.financeIgnoredImports ?? []
-                        ).filter((key) => key !== id),
-                      }))
-                    }
-                  >
-                    Allow re-import
-                  </button>
-                </div>
-              ))}
-            </details>
-          )}
           <p>
             Corrections retain before and after values. Reversal removes the
             money effect while preserving the original transaction.
@@ -789,6 +713,7 @@ export function LedgerWorkspace({
           ledger={ledger}
           initial={edit ?? undefined}
           receiptReady={receiptReady}
+          financeResetId={data.financeReset?.id}
           onSave={(draft) =>
             act(
               ledger.transactions.some((t) => t.id === draft.id)

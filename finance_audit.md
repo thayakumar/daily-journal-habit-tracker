@@ -394,3 +394,11 @@ Actual bank feeds are not part of this proposal. Real screenshot recognition acc
 - Legacy planning totals remain estimates, and old balance rows are retained for history. Only reviewed ledger accounts/events participate in the new actual totals. This avoids quietly rewriting the owner's historical records.
 - Detailed browser acceptance of every legacy correction/recovery control is still outstanding. Evidence marked source inference is not presented as an executed UI test.
 - Currency is MYR; bank overdrafts require explicit borrowing/debt modeling. Shared-bill refunds involving money already repaid by friends require a reviewed correction rather than automatic allocation of a new liability.
+
+## 10. Owner-requested December clean start
+
+On 4 December 2026 the owner requested deletion of the previous finance data and removal of the Legacy expenses page. This supersedes the earlier retention UI described above. The interface now exposes only Transactions, Monthly Budget and Portfolio; historical expense/import controls are removed.
+
+The owner-only reset clears all finance collections and receipt mappings from the active database, scrubs finance from existing in-app import backups without deleting unrelated journal data, and creates no backup containing the deleted finances. A reset marker prevents older browser caches or old backups from restoring those records. New actual finance records must be dated on or after 1 December 2026. The current salary-cycle preference is retained, with the initial December tracking period beginning on December 1.
+
+`Reset finance data` is a manual-only GitHub workflow using the existing database connection. It requires an explicit deletion confirmation and the current workspace revision. It verifies the non-finance workspace fields and journal revision after the operation. It never runs automatically on push or deployment. The separately connected journal Sheet's Finance/Portfolio data rows can be cleared without removing their headers or unrelated page tables.

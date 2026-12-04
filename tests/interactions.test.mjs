@@ -642,134 +642,16 @@ test("monthly plans stay local on the current backend and merge after planning s
   assert.equal(b.get().workspace.financePlanning.cycles[0].id, "aug");
 });
 
-test("finance defaults to today's cycle and inserts a new expense immediately even with active history filters", async () => {
-  const today = localDate();
-  const { cycleDates, activeMonth, shiftMonth } =
-    await import("../src/finance/planning.ts");
-  const month = activeMonth(today, 27);
-  const state = createWorkspace();
-  state.financePlanning = {
-    defaultStartDay: 27,
-    cycles: [
-      { id: "current", month, ...cycleDates(month, 27) },
-      {
-        id: "future",
-        month: shiftMonth(month, 1),
-        ...cycleDates(shiftMonth(month, 1), 27),
-      },
-    ],
-    rows: [],
-  };
-  let latest;
-  function Harness() {
-    const [data, setData] = React.useState(state);
-    latest = data;
-    return React.createElement(Finance, {
-      data,
-      update: (fn) => setData(fn),
-      receiptReady: true,
-      planningReady: true,
-      onSync() {},
-    });
-  }
-  await render(React.createElement(Harness));
-  await act(async()=>renderer.root.findByProps({id:"tab-expenses"}).props.onClick());
-  assert.equal(
-    renderer.root.findByProps({ "aria-label": "Salary cycle" }).props.value,
-    "current",
-  );
-  assert.ok(!text(renderer).includes("All expenses"));
-  await change(
-    renderer.root.findByProps({ "aria-label": "Search expenses" }),
-    "hidden search",
-  );
-  await change(
-    renderer.root.findByProps({ "aria-label": "Filter expense category" }),
-    "Groceries",
-  );
-  await act(async () =>
-    renderer.root.findByType(ExpenseForm).props.onSave({
-      date: today,
-      item: "Instant coffee",
-      amount: 5,
-      category: "Food",
-    }),
-  );
-  assert.ok(text(renderer).includes("Instant coffee"));
-  assert.equal(
-    renderer.root.findByProps({ "aria-label": "Search expenses" }).props.value,
-    "",
-  );
-  assert.equal(
-    renderer.root.findByProps({ "aria-label": "Filter expense category" }).props
-      .value,
-    "All",
-  );
-  assert.equal(latest.financeExpenses.length, 1);
-  const delayedSave = renderer.root.findByType(ExpenseForm).props.onSave;
-  await change(
-    renderer.root.findByProps({ "aria-label": "Salary cycle" }),
-    "future",
-  );
-  await act(async () =>
-    delayedSave({
-      date: today,
-      item: "Delayed receipt record",
-      amount: 6,
-      category: "Food",
-    }),
-  );
-  assert.equal(
-    renderer.root.findByProps({ "aria-label": "Salary cycle" }).props.value,
-    "current",
-  );
-  assert.equal(latest.financeExpenses.length, 2);
-  await assert.rejects(
-    async () =>
-      await act(async () =>
-        renderer.root.findByType(ExpenseForm).props.onSave({
-          date: "2000-01-01",
-          item: "Wrong cycle",
-          amount: 5,
-          category: "Food",
-        }),
-      ),
-    /within the selected/,
-  );
-  assert.equal(latest.financeExpenses.length, 2);
+test("finance opens Transactions and has no legacy expense entry page", async()=>{
+ const state=createWorkspace();state.financeExpenses=[{id:'old',date:localDate(),item:'Old expense',amount:10,category:'Food',receiptName:'',receiptUrl:'',createdAt:new Date().toISOString()}];
+ await render(React.createElement(Finance,{data:state,update(){},receiptReady:true,planningReady:true,onSync(){}}));
+ assert.equal(renderer.root.findByProps({id:'tab-transactions'}).props['aria-selected'],true);
+ assert.deepEqual(renderer.root.findAll(n=>n.type==='button'&&n.props.role==='tab').map(n=>n.props.id),['tab-transactions','tab-monthly','tab-portfolio']);
+ assert.equal(renderer.root.findAllByType(ExpenseForm).length,0);
 });
-
-test("the first expense creates the current salary cycle instead of an unfiltered ledger view", async () => {
-  const today = localDate();
-  let latest;
-  function Harness() {
-    const [data, setData] = React.useState(createWorkspace());
-    latest = data;
-    return React.createElement(Finance, {
-      data,
-      update: (fn) => setData(fn),
-      receiptReady: true,
-      planningReady: true,
-      onSync() {},
-    });
-  }
-  await render(React.createElement(Harness));
-  await act(async()=>renderer.root.findByProps({id:"tab-expenses"}).props.onClick());
-  assert.match(
-    renderer.root.findByProps({ "aria-label": "Salary cycle" }).props.value,
-    /^auto-/,
-  );
-  await act(async () =>
-    renderer.root.findByType(ExpenseForm).props.onSave({
-      date: today,
-      item: "First record",
-      amount: 2,
-      category: "Food",
-    }),
-  );
-  assert.equal(latest.financePlanning.cycles.length, 1);
-  assert.equal(latest.financePlanning.rows.length, 3);
-  assert.ok(text(renderer).includes("First record"));
+test("opening Monthly Budget creates the current cycle without invented budget amounts",async()=>{
+ let latest;function Harness(){const[data,setData]=React.useState(createWorkspace());latest=data;return React.createElement(Finance,{data,update:setData,receiptReady:true,planningReady:true,onSync(){}});}
+ await render(React.createElement(Harness));await act(async()=>renderer.root.findByProps({id:'tab-monthly'}).props.onClick());assert.equal(latest.financePlanning.cycles.length,1);assert.equal(latest.financePlanning.rows.length,0);
 });
 
 test("portfolio records remain on-device until the portfolio backend is deployed", async () => {
@@ -1071,3 +953,14 @@ test("cold launch with already-synced finance and skincare records does not trig
   assert.equal(store.get("personal-workspace.skincare-pending.v1"), undefined);
 });
 
+
+test('a cloud finance reset clears stale pending finance caches without losing other device edits',async()=>{
+ const {freshFinance}=await import('../src/finance/reset.ts');
+ const old=createWorkspace();old.updatedAt=100;old.financeExpenses=[{id:'stale',date:'2026-11-01',item:'Do not resurrect',amount:10,category:'Food',receiptName:'',receiptUrl:'',createdAt:'2026-11-01T00:00:00Z'}];old.name='Unsynced device name';
+ const remote=freshFinance(createWorkspace(),{id:'reset-cloud',at:'2026-12-04T10:00:00Z',startsOn:'2026-12-01'});remote.updatedAt=200;
+ store.set(WORKSPACE_KEY,JSON.stringify(old));store.set('personal-workspace.finance-pending.v1','true');store.set('personal-workspace.finance-planning-pending.v1','true');store.set('personal-workspace.cloud-ack.v2',JSON.stringify({timestamp:1,revision:'old'}));
+ globalThis.__TEST_SCRIPT_URL__='https://reset.test/exec';let api;const writes=[];
+ globalThis.fetch=async(_url,options)=>({ok:true,json:async()=>{if(options?.method==='POST'){const p=JSON.parse(options.body);writes.push(p);return {success:true,workspaceRevision:'new-revision'};}return {entries:[],habits:[],settings:{showTasksColumn:'true'},storageSchemaVersion:2,features:{finance:true,financePlanning:true,financePortfolio:true,portfolioTimeline:true,financeLedger:true},workspace:remote,workspaceRevision:'reset-revision'};}});
+ function Harness(){api=useWorkspace();return null;}
+ await render(React.createElement(Harness));await act(async()=>sleep(1300));assert.equal(api.data.financeReset.id,'reset-cloud');assert.equal(api.data.financeExpenses.length,0);assert.equal(api.data.financePlanning.cycles.length,1);assert.equal(api.data.name,'Unsynced device name');assert.equal(store.has('personal-workspace.finance-pending.v1'),false);for(const p of writes.filter(p=>p.action==='saveWorkspace')){assert.equal(p.data.financeExpenses.length,0);assert.equal(p.data.financeReset.id,'reset-cloud');}
+});
