@@ -1,5 +1,5 @@
 import { LedgerStatementImport } from "./LedgerStatementImport";
-import { QuickEntry } from "./QuickEntry";
+import { LedgerHistory } from "./LedgerHistory";
 import { entryLedger, entryDependencies } from "./entry-plans";
 import { LegacyFinanceHistory } from "./LegacyFinanceHistory";
 import { Dialog } from "../../workspace/Dialog";
@@ -13,7 +13,6 @@ import {
   type Update,
   primaryClass,
   secondaryClass,
-  inputClass,
 } from "../../workspace/ui";
 import {
   emptyLedger,
@@ -24,32 +23,36 @@ import {
 import { applyLedgerAction, type LedgerAction } from "./actions";
 import {
   accountBalance,
-  ledgerSummary,
   budgetResult,
   occurrenceResult,
   checkpointResult,
 } from "./calculations";
 import {
   LedgerTransactionDialog,
-  TRANSACTION_NAMES,
 } from "./LedgerTransactionDialog";
 import { LedgerSetupDialog, type SetupEntity } from "./LedgerSetupDialog";
-import { Metric, Notice, SelectField } from "./LedgerPrimitives";
+import { Notice } from "./LedgerPrimitives";
 export function LedgerWorkspace({
   data,
   update,
   receiptReady,
   start,
   end,
+  mode = "tracker",
+  onSync,
+  onManageAccounts,
 }: {
   data: Workspace;
   update: Update;
   receiptReady: boolean;
   start?: string;
   end?: string;
+  mode?: "tracker" | "settings";
+  onSync?: () => void;
+  onManageAccounts?: () => void;
 }) {
   const ledger = data.financeLedger ?? emptyLedger();
-  const [section, setSection] = useState("transactions");
+  const [section, setSection] = useState(mode === "settings" ? "accounts" : "transactions");
   const [edit, setEdit] = useState<TransactionDraft | null>();
   const [setup, setSetup] = useState<{
     entity: SetupEntity;
@@ -57,12 +60,10 @@ export function LedgerWorkspace({
   } | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [entryVersion,setEntryVersion] = useState(0);
+  const [savedNotice,setSavedNotice] = useState("");
   const from = start ?? localDate().slice(0, 7) + "-01",
     to = end ?? localDate();
-  const summary = ledgerSummary(ledger, from, to);
   const choices = entryLedger(ledger, data.financePlanning);
   const cycleId = data.financePlanning?.cycles.find(c => c.start === from && c.end === to)?.id;
   const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
@@ -75,6 +76,8 @@ export function LedgerWorkspace({
         : { type: "create_transaction", draft },
     ]);
     setEdit(undefined);
+    setEntryVersion(v=>v+1);
+    setSavedNotice("Transaction saved. Your history and balances are updated.");
   }
   function act(action: LedgerAction) {
     const next = applyLedgerAction(ledger, action);
@@ -170,24 +173,6 @@ export function LedgerWorkspace({
       setError(e instanceof Error ? e.message : "Could not review plans.");
     }
   }
-  const transactions = ledger.transactions
-    .filter(
-      (t) =>
-        t.date >= from &&
-        t.date <= to &&
-        (!typeFilter || t.kind === typeFilter) &&
-        (!categoryFilter || t.allocations.some(a => a.categoryId === categoryFilter)) &&
-        `${t.description} ${t.kind} ${t.allocations.map((a) => ledger.categories.find((c) => c.id === a.categoryId)?.name ?? "").join(" ")}`
-          .toLowerCase()
-          .includes(search.toLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
-    );
-  const outside = ledger.transactions.filter(
-    (t) => t.date < from || t.date > to,
-  ).length;
   function remove(entity: SetupEntity, id: string) {
     if (
       window.confirm(
@@ -198,242 +183,29 @@ export function LedgerWorkspace({
   }
   return (
     <div
-      className="space-y-4"
+      className="space-y-4 [&_.text-xs]:text-base [&_.text-sm]:text-base"
       role="tabpanel"
-      id="finance-transactions"
-      aria-labelledby="tab-transactions"
+      id={mode === "settings" ? "finance-settings" : "finance-transactions"}
+      aria-labelledby={mode === "settings" ? "tab-settings" : "tab-transactions"}
     >
-      <div className="rounded-2xl border border-[#E7DDD0] bg-white p-4 space-y-3">
-        <h2 className="text-xl font-bold">Money transactions</h2>
-        <p className="text-sm text-[#6E6358]">
-          Actual income, spending and movements · {from} to {to}. Balance cards
-          are as of {to}. Plans never reduce balances until paid.
-        </p>
-        <details className="rounded-xl border border-[#E7DDD0] p-3">
-        <summary className="cursor-pointer font-semibold text-sm">Cycle totals and account balances</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric
-            title="Actual income"
-            value={summary.incomeMinor}
-            help="Posted external income, including salary and hibah. Transfers and repayments are excluded."
-          />
-          <Metric
-            title="Personal spending"
-            value={summary.spendingMinor}
-            help="Purchases and fees less refunds. Includes all paying accounts and unbudgeted purchases; excludes loan principal."
-          />
-          <Metric
-            title="Income less spending"
-            value={summary.surplusMinor}
-            help="This period's income minus personal spending. This is not your bank balance."
-          />
-          <Metric
-            title="Ledger net worth"
-            value={
-              ledger.accounts.some((a) => a.openingDate > to)
-                ? null
-                : summary.netWorthMinor
-            }
-            help={
-              ledger.accounts.some((a) => a.openingDate > to)
-                ? "Some accounts have no reviewed opening balance for this date. Historical net worth cannot be inferred."
-                : `Reviewed ledger assets ${moneyMinor(summary.assetsMinor)} minus debt ${moneyMinor(summary.debtMinor)}. Other Portfolio observations are separate until linked.`
-            }
-          />
-        </div>
-        </details>
-        <div className="flex flex-wrap gap-2">
-          {[
-            "transactions",
-            "accounts",
-            "budgets",
-            "plans",
-            "reconcile",
-            "categories",
-            "history",
-          ].map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={section === s ? primaryClass : secondaryClass}
-              onClick={() => setSection(s)}
-            >
-              {s === "budgets" ? "Spending limits" : s === "plans" ? "Scheduled payments" : s[0].toUpperCase() + s.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
+      {mode === "settings" && <div className="space-y-4">
+        <h2 className="text-2xl font-semibold">Finance Settings</h2>
+        <p className="text-base text-[#6E6358]">Manage accounts, categories, spending limits and reconciliation here. Record actual money movements in Transactions.</p>
+        <div className="flex flex-wrap gap-2">{["accounts","categories","budgets","plans","reconcile","history"].map(value=><button type="button" key={value} className={section===value?primaryClass:secondaryClass} onClick={()=>setSection(value)}>{value==="budgets"?"Spending limits":value==="plans"?"Scheduled payments":value[0].toUpperCase()+value.slice(1)}</button>)}</div>
+      </div>}
       {error && <Notice error>{error}</Notice>}
-      {section === "transactions" && (
-        <div className="rounded-2xl border border-[#E7DDD0] bg-white p-4 space-y-3">
-          <QuickEntry key={`${from}:${to}`} ledger={choices} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} start={from} end={to} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} />
-          <div className="flex flex-wrap gap-2">
-            <button
-              className={primaryClass}
-              disabled={!ledger.accounts.length}
-              onClick={() => setEdit(null)}
-            >
-              Other transaction types / advanced entry
-            </button>
-            <button
-              className={secondaryClass}
-              onClick={() => setSetup({ entity: "account" })}
-            >
-              Add account
-            </button>
-          </div>
-          {!ledger.accounts.length && (
-            <Notice>
-              Start with your bank, cash, wallet and debt opening balances. Add
-              a separate receivable account to track money someone owes you.
-            </Notice>
-          )}
-          <LedgerStatementImport
-            ledger={ledger}
-            choices={choices}
-            commitmentIds={commitmentIds}
-            start={from}
-            end={to}
-            onSave={saveBatch}
-          />
-          <h3 className="pt-3 text-xl font-bold">Expense &amp; Income History</h3>
-          <div className="grid gap-3 sm:grid-cols-3 items-end">
-          <div>
-          <input
-            className={inputClass}
-            aria-label="Search ledger transactions"
-            placeholder="Search transactions…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          </div>
-          <SelectField label="History category" value={categoryFilter} onChange={setCategoryFilter} options={ledger.categories} required={false} empty="All categories" />
-          <SelectField label="History transaction type" value={typeFilter} onChange={setTypeFilter} options={Object.entries(TRANSACTION_NAMES).map(([id,name])=>({id,name}))} required={false} empty="Income and all transaction types" />
-          </div>
-          {outside > 0 && (
-            <details className="rounded-xl border border-[#E7DDD0] p-3">
-              <summary className="cursor-pointer text-sm">
-                Review {outside} entries outside this cycle
-              </summary>
-              {ledger.transactions
-                .filter((t) => t.date < from || t.date > to)
-                .map((t) => (
-                  <div
-                    className="mt-2 flex flex-wrap gap-2 items-center text-sm"
-                    key={t.id}
-                  >
-                    <span className="mr-auto">
-                      {t.date} · {t.description} · {moneyMinor(t.amountMinor)} ·{" "}
-                      {t.status}
-                    </span>
-                    {t.status !== "reversed" && (
-                      <button
-                        className={secondaryClass}
-                        onClick={() => setEdit(t.draft)}
-                      >
-                        Review / edit date
-                      </button>
-                    )}
-                  </div>
-                ))}
-            </details>
-          )}
-          {transactions.length === 0 && (
-            <p className="text-sm">No transactions in this period.</p>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  {[
-                    "Date",
-                    "Description",
-                    "Type",
-                    "Amount",
-                    "Status",
-                    "Actions",
-                  ].map((v) => (
-                    <th className="p-2" key={v}>
-                      {v}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map((t) => (
-                  <tr className="border-t border-[#E7DDD0]" key={t.id}>
-                    <td className="p-2 whitespace-nowrap">{t.date}</td>
-                    <td className="p-2">
-                      {t.description}
-                      <p className="text-xs text-[#6E6358]">
-                        {t.postings
-                          .map(
-                            (p) =>
-                              `${ledger.accounts.find((a) => a.id === p.accountId)?.name}: ${moneyMinor(p.deltaMinor)}`,
-                          )
-                          .join(" · ")}
-                      </p>
-                    </td>
-                    <td className="p-2">
-                      {TRANSACTION_NAMES[t.kind]}
-                      <p className="text-xs text-[#6E6358]">
-                        {t.allocations
-                          .map(
-                            (a) =>
-                              `${ledger.categories.find((c) => c.id === a.categoryId)?.name ?? "Category"} ${moneyMinor(a.amountMinor)}`,
-                          )
-                          .join(" · ")}
-                      </p>
-                    </td>
-                    <td className="p-2 whitespace-nowrap">
-                      {moneyMinor(t.amountMinor)}
-                    </td>
-                    <td className="p-2">{t.status}</td>
-                    <td className="p-2">
-                      <div className="flex gap-2">
-                        {t.receiptUrl && (
-                          <button
-                            className={secondaryClass}
-                            onClick={() =>
-                              setReceipt(receiptPreviewUrl(t.receiptUrl))
-                            }
-                          >
-                            Receipt
-                          </button>
-                        )}
-                        {t.status !== "reversed" && (
-                          <button
-                            className={secondaryClass}
-                            onClick={() => setEdit(t.draft)}
-                          >
-                            Edit
-                          </button>
-                        )}
-                        <button
-                          className={secondaryClass}
-                          onClick={() =>
-                            run({
-                              type:
-                                t.status === "reversed"
-                                  ? "restore_transaction"
-                                  : "reverse_transaction",
-                              id: t.id,
-                            })
-                          }
-                        >
-                          {t.status === "reversed"
-                            ? "Undo reversal"
-                            : "Reverse"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      {mode === "tracker" && <>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-xl font-semibold">Record a transaction</h2>
+          <LedgerStatementImport ledger={ledger} choices={choices} commitmentIds={commitmentIds} start={from} end={to} onSave={saveBatch} />
         </div>
-      )}
+        {savedNotice && <Notice>{savedNotice}</Notice>}
+        {!ledger.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
+        <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
+          <LedgerTransactionDialog key={`${from}:${to}:${edit?.id??"new"}:${entryVersion}`} inline ledger={choices} initial={edit??undefined} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
+          <LedgerHistory ledger={ledger} start={from} end={to} onSync={onSync} onEdit={draft=>{setEdit(draft);setSavedNotice("");document.getElementById("expense-form-root")?.scrollIntoView({behavior:"smooth",block:"start"});}} onReceipt={url=>setReceipt(receiptPreviewUrl(url))} onReverse={(id,restore)=>run({type:restore?"restore_transaction":"reverse_transaction",id})} />
+        </div>
+      </>}
       {section === "accounts" && (
         <div className="space-y-3">
           <button
@@ -558,7 +330,7 @@ export function LedgerWorkspace({
           </button>
           <Notice>
             Spending limits are optional envelopes, such as groceries or a one-off purchase.
-            Monthly Budget limits are available automatically in quick entry. This section is for additional limits.
+            Monthly Budget limits are available automatically in the transaction form. This section is for additional limits.
             Assign a payment to one limit to track its remaining amount. Outside-limit spending still counts in total spending; a limit never changes a bank balance.
           </Notice>
           {ledger.budgets.map((b) => {
@@ -594,7 +366,7 @@ export function LedgerWorkspace({
       )}
       {section === "plans" && (
         <div className="space-y-3">
-          <Notice>Scheduled payments are expected income or bills, not actual transactions. Monthly Budget commitments appear automatically in quick entry under Commitments. A recorded payment reduces the outstanding amount; the plan itself never deducts money.</Notice>
+          <Notice>Scheduled payments are expected income or bills, not actual transactions. Monthly Budget commitments appear in the transaction form under Commitments. A recorded payment reduces the outstanding amount; the plan itself never deducts money.</Notice>
           <button className={secondaryClass} onClick={reviewPlans}>
             Review this cycle’s Monthly Budget plans
           </button>
@@ -741,16 +513,6 @@ export function LedgerWorkspace({
             className="h-[65vh] w-full rounded-xl border"
           />
         </Dialog>
-      )}
-      {edit !== undefined && (
-        <LedgerTransactionDialog
-          ledger={choices}
-          initial={edit ?? undefined}
-          receiptReady={receiptReady}
-          financeResetId={data.financeReset?.id}
-          onSave={saveTransaction}
-          onClose={() => setEdit(undefined)}
-        />
       )}
       {setup && (
         <LedgerSetupDialog

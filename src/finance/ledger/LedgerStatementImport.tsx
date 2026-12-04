@@ -40,11 +40,8 @@ export function LedgerStatementImport({
       createdAt: t.createdAt,
     }));
   return (
-    <details className="rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] p-3 space-y-3">
-      <summary className="cursor-pointer font-semibold text-sm">
-        Bulk statement import
-      </summary>
-      <Notice>
+        <StatementImport
+          settings={<div className="mb-5 space-y-4 [&_label]:text-base [&_select]:text-base [&_input]:text-base">      <Notice>
         Choose the paying account and optional spending limit first, then review each extracted
         expense. Income, own-account transfers and refunds must be recorded with
         their correct transaction type; they are not automatically treated as
@@ -70,6 +67,7 @@ export function LedgerStatementImport({
       </div>
       <label className="flex gap-2 text-sm">
         <input
+          className="h-6 w-6 shrink-0 accent-[#D95D39]"
           type="checkbox"
           checked={historical}
           onChange={(e) => setHistorical(e.target.checked)}
@@ -87,8 +85,8 @@ export function LedgerStatementImport({
           />
         </Field>
       )}
-      {accountId ? (
-        <StatementImport
+</div>}
+          triggerLabel="Bulk Upload"
           cycle={{
             id: `statement:${start}`,
             month: end.slice(0, 7),
@@ -118,11 +116,5 @@ export function LedgerStatementImport({
             }
           }
         />
-      ) : (
-        <p className="text-xs text-[#6E6358]">
-          Select the account before opening screenshot/text extraction.
-        </p>
-      )}
-    </details>
   );
 }

@@ -646,7 +646,7 @@ test("finance opens Transactions and has no legacy expense entry page", async()=
  const state=createWorkspace();state.financeExpenses=[{id:'old',date:localDate(),item:'Old expense',amount:10,category:'Food',receiptName:'',receiptUrl:'',createdAt:new Date().toISOString()}];
  await render(React.createElement(Finance,{data:state,update(){},receiptReady:true,planningReady:true,onSync(){}}));
  assert.equal(renderer.root.findByProps({id:'tab-transactions'}).props['aria-selected'],true);
- assert.deepEqual(renderer.root.findAll(n=>n.type==='button'&&n.props.role==='tab').map(n=>n.props.id),['tab-transactions','tab-monthly','tab-portfolio']);
+ assert.deepEqual(renderer.root.findAll(n=>n.type==='button'&&n.props.role==='tab').map(n=>n.props.id),['tab-transactions','tab-monthly','tab-portfolio','tab-settings']);
  assert.equal(renderer.root.findAllByType(ExpenseForm).length,0);
 });
 test("opening Monthly Budget creates the current cycle without invented budget amounts",async()=>{

@@ -33,8 +33,9 @@ function FinanceRoom({
   planningReady,
   initialLoading = false,
   portfolioReady = false,
+  onSync,
 }: FinanceProps) {
-  const [view, setView] = useState<"transactions" | "monthly" | "portfolio">(
+  const [view, setView] = useState<"transactions" | "monthly" | "portfolio" | "settings">(
     "transactions",
   );
   const [chosenId, setChosenId] = useState<string | null>(null),
@@ -83,9 +84,9 @@ function FinanceRoom({
       <div
         role="tablist"
         aria-label="Finance modules"
-        className="grid grid-cols-3 border-b border-[#E7DDD0] sm:inline-flex sm:gap-1"
+        className="grid grid-cols-2 border-b border-[#E7DDD0] sm:inline-flex sm:gap-1"
       >
-        {(["transactions", "monthly", "portfolio"] as const).map((tab) => (
+        {(["transactions", "monthly", "portfolio", "settings"] as const).map((tab) => (
           <button
             type="button"
             key={tab}
@@ -93,7 +94,7 @@ function FinanceRoom({
             role="tab"
             aria-selected={view === tab}
             aria-controls={`finance-${tab}`}
-            className={`min-h-11 px-2 py-3 text-xs font-semibold sm:px-5 sm:text-sm ${view === tab ? "border-b-2 border-[#D95D39] text-[#D95D39]" : "text-[#6E6358]"}`}
+            className={`min-h-12 px-2 py-3 text-base font-semibold sm:px-5 ${view === tab ? "border-b-2 border-[#D95D39] text-[#D95D39]" : "text-[#6E6358]"}`}
             onClick={() => {
               if (tab === "monthly") update(saveCycle);
               if (tab === "portfolio") setPortfolioSection("overview");
@@ -104,7 +105,7 @@ function FinanceRoom({
               ? "Transactions"
               : tab === "monthly"
                 ? "Monthly Budget"
-                : "Portfolio"}
+                : tab === "settings" ? "Finance Settings" : "Portfolio"}
           </button>
         ))}
       </div>
@@ -117,9 +118,13 @@ function FinanceRoom({
           account balances, income and budgets to begin.
         </p>
       )}
-      {view !== "portfolio" && selector}
-      {view === "transactions" ? (
+      {view !== "portfolio" && view !== "settings" && selector}
+      {view === "transactions" || view === "settings" ? (
         <LedgerWorkspace
+          key={view}
+          mode={view === "settings" ? "settings" : "tracker"}
+          onSync={onSync}
+          onManageAccounts={()=>setView("settings")}
           data={data}
           update={update}
           receiptReady={receiptReady}

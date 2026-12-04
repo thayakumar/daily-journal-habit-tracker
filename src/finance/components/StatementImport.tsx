@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../../workspace/Dialog";
 import {
   Field,
@@ -16,18 +16,23 @@ import {
 } from "../statement-import";
 import type { FinanceCycle } from "../planning";
 import { Category } from "../types";
+import { Check, Trash2 } from "lucide-react";
 export function StatementImport({
   cycle,
   existing,
   onSave,
   categoryOptions = Object.values(Category),
   commitments = [],
+  settings,
+  triggerLabel = "Import screenshot / pasted text",
 }: {
   cycle: FinanceCycle;
   existing: FinanceExpense[];
   onSave: (rows: StatementExpense[]) => void;
   categoryOptions?: string[];
   commitments?: { id: string; name: string }[];
+  settings?: ReactNode;
+  triggerLabel?: string;
 }) {
   function reviewRows(value: string, selectedYear: number) {
     const fallback = categoryOptions.find(c => /^(unknown|other expense)$/i.test(c)) ?? categoryOptions[0] ?? "";
@@ -168,19 +173,16 @@ export function StatementImport({
   }
   return (
     <>
-      <div className="clay-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5">
-        <span className="text-xs font-semibold text-[#5C5248]">
-          Bank statement OCR
-        </span>
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-3 py-1.5 text-xs font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2]"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#DFD5C6] bg-white px-5 py-3 text-base font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2]"
           onClick={() => {
             setOpen(true);
             setError("");
           }}
         >
-          Import screenshot / pasted text
+          {triggerLabel}
         </button>
         {status && !open && (
           <p role="status" className="w-full text-xs font-medium text-emerald-700">
@@ -200,6 +202,8 @@ export function StatementImport({
             setOpen(false);
           }}
         >
+          <div className="[&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_.text-xs]:text-base [&_.text-sm]:text-base">
+          {settings}
           <p className="mb-4 text-sm text-[#62584E]">
             OCR runs in your browser. The screenshot is not uploaded or stored.
             OCR language files download on first use. Select only outgoing
@@ -275,14 +279,7 @@ export function StatementImport({
                 key={r.id}
                 className="rounded-xl border border-[#EAE2D6] p-3"
               >
-                <label className="mb-3 flex min-h-11 items-center gap-3 text-sm font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={r.selected}
-                    onChange={(e) => edit(r.id, "selected", e.target.checked)}
-                  />
-                  Import row {i + 1}
-                </label>
+                <h3 className="mb-3 text-lg font-semibold">Transaction {i + 1}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label={`Date · row ${i + 1}`}>
                     <input
@@ -332,10 +329,14 @@ export function StatementImport({
                     ? " · Possible existing duplicate"
                     : ""}
                 </p>
+                <div className="mt-4 flex items-center justify-end gap-3">
+                  <button type="button" role="checkbox" aria-label={`Import row ${i + 1}`} aria-checked={r.selected} onClick={()=>edit(r.id,"selected",!r.selected)} className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D95D39] ${r.selected?"border-[#D95D39] bg-[#D95D39] text-white shadow-sm":"border-[#C7B8A5] bg-white text-[#8C8073] hover:border-[#D95D39] hover:text-[#D95D39]"}`}><Check className="h-7 w-7" strokeWidth={3} /></button>
+                  <button type="button" aria-label={`Delete import row ${i + 1}`} onClick={()=>{setRows(current=>current.filter(row=>row.id!==r.id));setError("");}} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-red-200 bg-red-50 text-red-700 hover:border-red-400 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600"><Trash2 className="h-6 w-6" /></button>
+                </div>
               </section>
             ))}
           </div>
-          <label className="flex gap-2 text-sm"><input type="checkbox" checked={allowDuplicates} onChange={e=>setAllowDuplicates(e.target.checked)}/>Keep genuine repeated purchases (I reviewed possible duplicates)</label>
+          <label className="flex items-center gap-3 text-base"><input className="h-6 w-6 shrink-0 accent-[#D95D39]" type="checkbox" checked={allowDuplicates} onChange={e=>setAllowDuplicates(e.target.checked)}/>Keep genuine repeated purchases (I reviewed possible duplicates)</label>
             {error && (
             <p role="alert" className="mb-3 text-sm text-[#A83E20]">
               {error}
@@ -349,6 +350,7 @@ export function StatementImport({
           >
             Import {rows.filter((r) => r.selected).length} reviewed expenses
           </button>
+          </div>
         </Dialog>
       )}
     </>
