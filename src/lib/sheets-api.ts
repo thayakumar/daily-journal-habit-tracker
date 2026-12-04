@@ -122,6 +122,7 @@ export async function saveWorkspace(
     action: "saveWorkspace",
     data,
     baseRevision,
+    financeResetId: data.financeReset?.id,
   });
   if (!result.workspaceRevision)
     throw new Error("Missing spreadsheet revision");

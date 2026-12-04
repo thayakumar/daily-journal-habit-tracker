@@ -181,3 +181,11 @@ test("failed reset rolls back the finance wipe and receipt deletion", async () =
     1,
   );
 });
+
+test('reset requires an explicit client acknowledgement and ignores JSON property order',async()=>{
+ const f=mcpFixture(),fresh=freshFinance(createWorkspace(),marker);f.seed(fresh);
+ const request=body=>f.request(new Request('https://api.test/',{method:'POST',body:JSON.stringify({action:'saveWorkspace',baseRevision:'workspace-1',...body})}));
+ const oldClient=await(await request({data:fresh})).json();assert.equal(oldClient.code,'CONFLICT');
+ const reordered={...fresh,financeReset:{startsOn:marker.startsOn,id:marker.id,at:marker.at}};
+ const supported=await(await request({data:reordered,financeResetId:marker.id})).json();assert.equal(supported.success,true);
+});

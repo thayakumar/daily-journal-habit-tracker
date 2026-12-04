@@ -188,8 +188,8 @@ export async function handleSaveWorkspace(
   const candidate = { ...data };
   if (
     previous.financeReset &&
-    JSON.stringify(candidate.financeReset) !==
-      JSON.stringify(previous.financeReset)
+    (payload.financeResetId !== (previous.financeReset as {id:string}).id ||
+      ['id','at','startsOn'].some(key=>(candidate.financeReset as Record<string,unknown>|undefined)?.[key] !== (previous.financeReset as Record<string,unknown>)[key]))
   )
     return jsonResponse(
       {
