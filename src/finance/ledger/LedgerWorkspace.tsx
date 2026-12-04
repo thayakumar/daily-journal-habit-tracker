@@ -208,7 +208,9 @@ export function LedgerWorkspace({
           Actual income, spending and movements · {from} to {to}. Balance cards
           are as of {to}. Plans never reduce balances until paid.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <details className="rounded-xl border border-[#E7DDD0] p-3">
+        <summary className="cursor-pointer font-semibold text-sm">Cycle totals and account balances</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric
             title="Actual income"
             value={summary.incomeMinor}
@@ -238,6 +240,7 @@ export function LedgerWorkspace({
             }
           />
         </div>
+        </details>
         <div className="flex flex-wrap gap-2">
           {[
             "transactions",

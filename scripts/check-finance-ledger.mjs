@@ -133,6 +133,7 @@ try {
     budget: "Large purchase · One-off",
   });
   await tx("transfer", "500", "Move savings", "MAE", { to: "Shopee" });
+  await page.getByText("Cycle totals and account balances", { exact: true }).click();
   const body = await page.locator("body").innerText();
   assert.match(body, /4,050\.01/);
   assert.match(body, /3,300\.00/);
