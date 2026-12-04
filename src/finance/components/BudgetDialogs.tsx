@@ -54,7 +54,7 @@ export function CycleEditorDialog({
       onClose={onClose}
     >
       <form
-        className="space-y-4"
+        className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base"
         onSubmit={(e) => {
           e.preventDefault();
           const message = cycleError(cycleDialog, plan.cycles);
@@ -294,7 +294,7 @@ export function CycleEditorDialog({
                   </option>
                 ))}
             </select>
-            <p className="mt-2 text-xs text-[#8C8073]">
+            <p className="mt-2 text-base text-[#8C8073]">
               Copying carries income, commitments and budgets forward. Account
               names copy with zero balances. Expenses always come from their
               dates.
@@ -302,7 +302,7 @@ export function CycleEditorDialog({
           </Field>
         )}
         {error && (
-          <p role="alert" className="text-sm text-[#D95D39]">
+          <p role="alert" className="text-base text-[#D95D39]">
             {error}
           </p>
         )}
@@ -340,7 +340,7 @@ export function PlanRowDialog({
       onClose={onClose}
     >
       <form
-        className="space-y-4"
+        className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base"
         onSubmit={(e) => {
           e.preventDefault();
           if (
@@ -422,17 +422,17 @@ export function PlanRowDialog({
             }
           />
         </Field>
-        {rowDialog.kind === "commitment" && <p className="text-sm text-[#6E6358]">This is a planned bill amount. To record money actually paid, use Transactions → Quick expense / income → Commitments and select this bill. The plan alone does not deduct money.</p>}
+        {rowDialog.kind === "commitment" && <p className="text-base text-[#6E6358]">This is a planned bill amount. To record money actually paid, use Transactions → Quick expense / income → Commitments and select this bill. The plan alone does not deduct money.</p>}
         {rowDialog.kind === "budget" && (
           <fieldset>
-            <legend className="mb-2 text-xs font-medium text-[#62584E]">
+            <legend className="mb-2 text-base font-medium text-[#62584E]">
               Expense categories
             </legend>
             <div className="space-y-2">
               {categories.map((category) => (
                 <label
                   key={category}
-                  className="flex items-center gap-3 rounded-xl border border-[#EFE8DC] p-3 text-sm text-[#62584E]"
+                  className="flex items-center gap-3 rounded-xl border border-[#EFE8DC] p-3 text-base text-[#62584E]"
                 >
                   <input
                     type="checkbox"
@@ -453,7 +453,7 @@ export function PlanRowDialog({
           </fieldset>
         )}
         {rowDialog.kind === "balance" && (
-          <label className="flex items-center gap-3 text-sm text-[#62584E]">
+          <label className="flex items-center gap-3 text-base text-[#62584E]">
             <input
               type="checkbox"
               checked={rowDialog.liquid}
@@ -465,7 +465,7 @@ export function PlanRowDialog({
           </label>
         )}
         {error && (
-          <p role="alert" className="text-sm text-[#D95D39]">
+          <p role="alert" className="text-base text-[#D95D39]">
             {error}
           </p>
         )}

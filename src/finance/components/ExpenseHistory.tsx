@@ -107,26 +107,26 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
         className="clay-card grid grid-cols-3 divide-x divide-[#EFE8DC] rounded-2xl"
       >
         <div id="metric-total-box" className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
-          <p className="truncate text-[11px] font-semibold text-[#6E6358] sm:text-xs">
+          <p className="truncate text-base font-semibold text-[#6E6358] sm:text-base">
             {isFiltered ? "Filtered" : "Total spent"}
           </p>
-          <p className="mt-1 truncate font-display text-sm font-bold tabular-nums text-[#D95D39] min-[375px]:text-base sm:text-2xl">
+          <p className="mt-1 truncate font-display text-base font-bold tabular-nums text-[#D95D39] min-[375px]:text-base sm:text-2xl">
             {money(totalAmount)}
           </p>
         </div>
         <div id="metric-avg-box" className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
-          <p className="truncate text-[11px] font-semibold text-[#6E6358] sm:text-xs">
+          <p className="truncate text-base font-semibold text-[#6E6358] sm:text-base">
             {isFiltered ? "Avg (filt.)" : "Average"}
           </p>
-          <p className="mt-1 truncate font-display text-sm font-bold tabular-nums text-[#24201D] min-[375px]:text-base sm:text-2xl">
+          <p className="mt-1 truncate font-display text-base font-bold tabular-nums text-[#24201D] min-[375px]:text-base sm:text-2xl">
             {money(averageAmount)}
           </p>
         </div>
         <div id="metric-max-box" className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
-          <p className="truncate text-[11px] font-semibold text-[#6E6358] sm:text-xs">
+          <p className="truncate text-base font-semibold text-[#6E6358] sm:text-base">
             {isFiltered ? "Max (filt.)" : "Highest"}
           </p>
-          <p className="mt-1 truncate font-display text-sm font-bold tabular-nums text-[#24201D] min-[375px]:text-base sm:text-2xl">
+          <p className="mt-1 truncate font-display text-base font-bold tabular-nums text-[#24201D] min-[375px]:text-base sm:text-2xl">
             {money(maxExpense)}
           </p>
         </div>
@@ -139,13 +139,13 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
       >
         <div className="flex items-center justify-between gap-2 border-b border-[#EFE8DC] pb-3">
           <div className="min-w-0">
-            <h3 className="font-display text-sm font-semibold text-[#24201D] sm:text-base">
+            <h3 className="font-display text-base font-semibold text-[#24201D] sm:text-base">
               Expense history
             </h3>
             {lastSaved && (
               <p
                 role="status"
-                className="mt-1 break-words text-xs font-medium text-[#356651]"
+                className="mt-1 break-words text-base font-medium text-[#356651]"
               >
                 {lastSaved.action ?? "Added"} {lastSaved.name}. Your history is
                 up to date.
@@ -156,7 +156,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
             type="button"
             id="btn-refresh-logs"
             onClick={onSync}
-            className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-3 py-1.5 text-xs font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2] disabled:opacity-50"
+            className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-3 py-1.5 text-base font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2] disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Sync expenses</span>
@@ -175,7 +175,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
               placeholder="Search expenses…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="min-w-0 w-full rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] py-2 pl-8 pr-3 text-xs outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-2 focus:ring-[#FBECE7]"
+              className="min-w-0 w-full rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] py-2 pl-8 pr-3 text-base outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-2 focus:ring-[#FBECE7]"
             />
           </div>
 
@@ -183,7 +183,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
             aria-label="Filter expense category"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="max-w-[132px] rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] px-2.5 py-2 text-xs font-medium text-[#3B342E] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-2 focus:ring-[#FBECE7] sm:max-w-[180px]"
+            className="max-w-[132px] rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] px-2.5 py-2 text-base font-medium text-[#3B342E] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-2 focus:ring-[#FBECE7] sm:max-w-[180px]"
           >
             <option value="All">All Categories</option>
             {Object.values(Category).map((cat) => (
@@ -201,10 +201,10 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
             className="rounded-xl border border-dashed border-[#EAE2D6] bg-[#FAF7F2] py-10 text-center font-medium text-[#6E6358]"
           >
             <Receipt className="mx-auto mb-2 h-7 w-7 text-[#C5B8A8]" />
-            <p className="text-xs font-bold text-[#5C5248]">
+            <p className="text-base font-bold text-[#5C5248]">
               No transactions recorded
             </p>
-            <p className="mt-1 text-[11px] text-[#6E6358]">
+            <p className="mt-1 text-base text-[#6E6358]">
               {expenses.length === 0
                 ? "Add your first expense using the form."
                 : "No items match your active search filter."}
@@ -216,7 +216,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
             className="max-w-full overflow-x-auto rounded-xl border border-[#EAE2D6]"
           >
             <table className="w-full divide-y divide-[#EFE8DC] text-left">
-              <thead className="hidden bg-[#FAF7F2] text-[11px] font-semibold text-[#5C5248] md:table-header-group">
+              <thead className="hidden bg-[#FAF7F2] text-base font-semibold text-[#5C5248] md:table-header-group">
                 <tr>
                   <th scope="col" className="px-4 py-2.5">
                     Date
@@ -240,7 +240,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFE8DC] bg-white text-xs text-[#3B342E]">
+              <tbody className="divide-y divide-[#EFE8DC] bg-white text-base text-[#3B342E]">
                 {filteredExpenses.map((exp) => {
                   const CategoryIcon =
                     CATEGORY_ICONS[exp.category] || HelpCircle;
@@ -254,12 +254,12 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                       }
                     >
                       {/* Desktop Date */}
-                      <td className="hidden whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#5C5248] md:table-cell">
+                      <td className="hidden whitespace-nowrap px-4 py-3 font-mono text-base text-[#5C5248] md:table-cell">
                         {exp.date}
                       </td>
                       {/* Desktop Category */}
                       <td className="hidden whitespace-nowrap px-4 py-3 md:table-cell">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE2D6] bg-[#F3EDE3] px-2 py-0.5 text-[11px] font-semibold text-[#5C5248]">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE2D6] bg-[#F3EDE3] px-2 py-0.5 text-base font-semibold text-[#5C5248]">
                           <CategoryIcon className="h-3 w-3 text-[#5C5248]" />
                           <span className="max-w-[100px] truncate">
                             {exp.category}
@@ -276,18 +276,18 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                             <p className="truncate font-semibold text-[#24201D]">
                               {exp.item}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-[#6E6358] md:hidden">
+                            <p className="mt-0.5 text-base text-[#6E6358] md:hidden">
                               {exp.date} · {exp.category}
                             </p>
                             {exp.receiptName?.startsWith(
                               "Bulk screenshot import",
                             ) && (
-                              <span className="mt-1 inline-block rounded bg-[#EDF2F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#355380]">
+                              <span className="mt-1 inline-block rounded bg-[#EDF2F8] px-1.5 py-0.5 text-base font-semibold text-[#355380]">
                                 Bulk import
                               </span>
                             )}
                             {exp.receiptName?.startsWith("Imported ") && (
-                              <span className="mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
+                              <span className="mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-base font-semibold text-sky-700">
                                 Sheet import
                               </span>
                             )}
@@ -296,7 +296,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                       </td>
                       {/* Amount (also carries compact mobile actions below amount!) */}
                       <td className="whitespace-nowrap px-3 py-3 text-right align-top md:px-4 md:align-middle">
-                        <span className="font-display text-sm font-bold tabular-nums text-[#24201D] md:font-mono md:text-xs">
+                        <span className="font-display text-base font-bold tabular-nums text-[#24201D] md:font-mono md:text-base">
                           {money(exp.amount)}
                         </span>
                       </td>
@@ -310,13 +310,13 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                               setPreviewLoading(true);
                               setReceipt(exp);
                             }}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#F2C9BC] bg-[#FBECE7] px-2.5 py-1.5 text-[11px] font-semibold text-[#A83E20] hover:bg-[#F7DDD4] md:min-h-10 md:px-3"
+                            className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#F2C9BC] bg-[#FBECE7] px-2.5 py-1.5 text-base font-semibold text-[#A83E20] hover:bg-[#F7DDD4] md:min-h-10 md:px-3"
                           >
                             <FileText className="h-3.5 w-3.5" />
                             <span className="hidden sm:inline">View</span>
                           </button>
                         ) : (
-                          <span className="hidden font-mono text-[10px] text-[#C5B8A8] md:inline">
+                          <span className="hidden font-mono text-base text-[#C5B8A8] md:inline">
                             -
                           </span>
                         )}
@@ -328,7 +328,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                               <button
                                 type="button"
                                 aria-label={`Edit transaction ${exp.item}`}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#DFD5C6] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#3B342E] shadow-xs hover:bg-[#FAF7F2] md:min-h-10 md:px-3"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#DFD5C6] bg-white px-2.5 py-1.5 text-base font-semibold text-[#3B342E] shadow-xs hover:bg-[#FAF7F2] md:min-h-10 md:px-3"
                                 onClick={() => {
                                   setEditing({ ...exp });
                                   setAmountText(String(exp.amount));
@@ -368,7 +368,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
       {editing && (
         <Dialog title="Edit transaction" onClose={() => setEditing(null)}>
           <form
-            className="space-y-4"
+            className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base"
             onSubmit={(e) => {
               e.preventDefault();
               const amount = Number(amountText);
@@ -415,7 +415,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                 }
               />
             </Field>
-            <p className="text-xs text-[#62584E]">
+            <p className="text-base text-[#62584E]">
               Changing the date moves this transaction into the matching salary
               cycle.
             </p>
@@ -458,12 +458,12 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
               </select>
             </Field>
             {editing.receiptUrl && (
-              <p className="text-sm text-[#62584E]">
+              <p className="text-base text-[#62584E]">
                 Your existing receipt will be kept.
               </p>
             )}
             {editError && (
-              <p role="alert" className="text-sm text-[#A83E20]">
+              <p role="alert" className="text-base text-[#A83E20]">
                 {editError}
               </p>
             )}
@@ -483,7 +483,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
               {onDelete && editing.id && (
                 <button
                   type="button"
-                  className="min-h-11 rounded-xl border border-[#E8B8A9] bg-[#FBECE7] px-3.5 py-2 text-sm font-semibold text-[#A83E20] transition hover:bg-[#F7DDD4]"
+                  className="min-h-11 rounded-xl border border-[#E8B8A9] bg-[#FBECE7] px-3.5 py-2 text-base font-semibold text-[#A83E20] transition hover:bg-[#F7DDD4]"
                   onClick={() => {
                     if (
                       editing.id &&
@@ -506,7 +506,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
       {receipt && (
         <Dialog wide title="Receipt preview" onClose={() => setReceipt(null)}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="break-words text-sm text-[#62584E]">
+            <p className="break-words text-base text-[#62584E]">
               {receipt.receiptName || receipt.item}
             </p>
             {previewUrl && (
@@ -524,7 +524,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
           {previewUrl ? (
             <>
               {previewLoading && (
-                <p role="status" className="mb-3 text-sm text-[#62584E]">
+                <p role="status" className="mb-3 text-base text-[#62584E]">
                   Loading receipt…
                 </p>
               )}
@@ -536,7 +536,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
                 sandbox="allow-scripts allow-same-origin allow-popups"
                 allow="fullscreen"
               />
-              <p className="mt-3 text-xs leading-relaxed text-[#62584E]">
+              <p className="mt-3 text-base leading-relaxed text-[#62584E]">
                 On iPhone Safari or strict privacy browsers, Google Drive may
                 block embedded previews. Use{" "}
                 <a
@@ -552,7 +552,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
               </p>
             </>
           ) : (
-            <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+            <p className="rounded-xl bg-amber-50 p-4 text-base text-amber-800">
               This receipt link cannot be previewed. Use a receipt uploaded to
               your Google Drive folder.
             </p>

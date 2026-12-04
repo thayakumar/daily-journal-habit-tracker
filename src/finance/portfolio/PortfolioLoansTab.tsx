@@ -96,24 +96,24 @@ export function PortfolioLoansTab({
                     {renderAction("loans", l)}
                   </div>
                   <p className="mt-2 text-2xl font-bold">{money(balance)}</p>
-                  <p className="mt-1 text-xs text-[#8C8073]">
+                  <p className="mt-1 text-base text-[#8C8073]">
                     As of {debt.date} · {l.apr}% {l.rateType} interest
                   </p>
-                  <p className="mt-3 text-sm">
+                  <p className="mt-3 text-base">
                     Payment: {money(l.payment)} · next due {l.nextDue}
                   </p>
-                  <p className="mt-2 text-sm">
+                  <p className="mt-2 text-base">
                     {f.amortizes
                       ? `${f.months} payments remaining · estimated finish ${f.completion}`
                       : "Payment does not clear the interest or the estimate exceeds 100 years."}
                   </p>
                   {f.amortizes && (
-                    <p className="mt-1 text-sm text-[#62584E]">
+                    <p className="mt-1 text-base text-[#62584E]">
                       Estimated remaining interest: {money(f.interest)}
                     </p>
                   )}
                   {extra > 0 && faster.amortizes && (
-                    <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
+                    <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-base text-emerald-700">
                       With {money(extra)} extra: finish {faster.completion};
                       estimated interest saving{" "}
                       {money(Math.max(0, f.interest - faster.interest))}.
@@ -151,7 +151,7 @@ export function PortfolioLoansTab({
                 key={s.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EFE8DC] p-3"
               >
-                <p className="break-words text-sm">
+                <p className="break-words text-base">
                   {loanNameById.get(s.loanId)} · {s.phase} {s.supersededBy?"(original observation · superseded)":""} · {s.date} ·{" "}
                   {money(s.balance)}
                 </p>

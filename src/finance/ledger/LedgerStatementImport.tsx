@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { StatementImport } from "../components/StatementImport";
-import { Field, inputClass } from "../../workspace/ui";
 import { type FinanceLedger } from "./model";
 import { type LedgerAction } from "./actions";
 import { statementLedgerActions } from "./statement-ledger";
-import { SelectField, Notice } from "./LedgerPrimitives";
+import { SelectField } from "./LedgerPrimitives";
 import { entryDependencies } from "./entry-plans";
 export function LedgerStatementImport({
   ledger,
@@ -22,9 +21,7 @@ export function LedgerStatementImport({
   commitmentIds?: string[];
 }) {
   const [accountId, setAccountId] = useState(""),
-    [budgetId, setBudgetId] = useState(""),
-    [historical, setHistorical] = useState(false),
-    [reason, setReason] = useState("");
+    [budgetId, setBudgetId] = useState("");
   const existing = ledger.transactions
     .filter((t) => t.status === "posted" && t.kind === "expense")
     .map((t) => ({
@@ -41,51 +38,10 @@ export function LedgerStatementImport({
     }));
   return (
         <StatementImport
-          settings={<div className="mb-5 space-y-4 [&_label]:text-base [&_select]:text-base [&_input]:text-base">      <Notice>
-        Choose the paying account and optional spending limit first, then review each extracted
-        expense. Income, own-account transfers and refunds must be recorded with
-        their correct transaction type; they are not automatically treated as
-        spending.
-      </Notice>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          label="Statement paying account"
-          value={accountId}
-          onChange={setAccountId}
-          options={ledger.accounts}
-        />
-        <SelectField
-          label="Statement spending limit (optional)"
-          value={budgetId}
-          onChange={setBudgetId}
-          options={choices.budgets.filter(
-            (b) => !b.archived && b.start <= end && b.end >= start,
-          )}
-          required={false}
-          empty="Outside spending limits · included in total spending"
-        />
-      </div>
-      <label className="flex gap-2 text-sm">
-        <input
-          className="h-6 w-6 shrink-0 accent-[#D95D39]"
-          type="checkbox"
-          checked={historical}
-          onChange={(e) => setHistorical(e.target.checked)}
-        />
-        These historical expenses are already included in the reviewed opening
-        balance
-      </label>
-      {historical && (
-        <Field label="Historical import review note">
-          <input
-            className={inputClass}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            required
-          />
-        </Field>
-      )}
-</div>}
+          settings={<div className="mb-5 grid gap-3 sm:grid-cols-2">
+            <SelectField label="Pay from" value={accountId} onChange={setAccountId} options={ledger.accounts.filter(a=>!a.closedOn)} />
+            <SelectField label="Budget (optional)" value={budgetId} onChange={setBudgetId} options={choices.budgets.filter(b=>!b.archived&&b.start<=end&&b.end>=start)} required={false} empty="None" />
+          </div>}
           triggerLabel="Bulk Upload"
           cycle={{
             id: `statement:${start}`,
@@ -103,8 +59,8 @@ export function LedgerStatementImport({
                 rows,
                 accountId,
                 budgetId,
-                historical,
-                reason,
+                false,
+                "",
               );
               const dependencies = new Map<string, LedgerAction>();
               for (const action of transactions) {

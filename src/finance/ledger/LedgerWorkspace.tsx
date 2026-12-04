@@ -183,7 +183,7 @@ export function LedgerWorkspace({
   }
   return (
     <div
-      className="space-y-4 [&_.text-xs]:text-base [&_.text-sm]:text-base"
+      className="space-y-4 [&_.text-base]:text-base [&_.text-base]:text-base"
       role="tabpanel"
       id={mode === "settings" ? "finance-settings" : "finance-transactions"}
       aria-labelledby={mode === "settings" ? "tab-settings" : "tab-transactions"}
@@ -297,7 +297,7 @@ export function LedgerWorkspace({
                   ? "No reviewed balance for this date"
                   : moneyMinor(accountBalance(ledger, a, to))}
               </strong>
-              <p className="text-sm">
+              <p className="text-base">
                 {a.kind} · opening {moneyMinor(a.openingMinor)} on{" "}
                 {a.openingDate} ({a.openingCutoff} of day)
                 {a.closedOn ? ` · closed ${a.closedOn}` : ""}
@@ -498,7 +498,7 @@ export function LedgerWorkspace({
               <summary>
                 {h.at} · {h.action} · {h.entityId}
               </summary>
-              <pre className="overflow-auto text-xs">
+              <pre className="overflow-auto text-base">
                 {JSON.stringify({ before: h.before, after: h.after }, null, 2)}
               </pre>
             </details>

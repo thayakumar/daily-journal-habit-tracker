@@ -9,6 +9,7 @@ import {
   type VaultKeys,
 } from "./crypto";
 import { readRemoteVault, saveRemoteVault, vaultInfo } from "./api";
+import { deviceVaultKeys, rememberVaultKeys } from "./device-access";
 export const VAULT_CACHE_KEY = "login-vault.encrypted.v1";
 interface Cache {
   envelope: VaultEnvelope;
@@ -40,6 +41,8 @@ export function useVault(cloudEnabled: boolean) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [opening, setOpening] = useState(true);
+  const [needsConnection, setNeedsConnection] = useState(false);
   const epoch = useRef(0);
   const lock = useCallback(() => {
     epoch.current++;
@@ -48,29 +51,53 @@ export function useVault(cloudEnabled: boolean) {
     setError("");
     setMessage("");
   }, []);
-  useEffect(
-    () => () => {
-      epoch.current++;
-    },
-    [],
-  );
-  const unlocked = session !== null;
-  useEffect(() => {
-    if (!unlocked) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const reset = () => {
-      clearTimeout(timer);
-      timer = setTimeout(lock, 10 * 60 * 1000);
-    };
-    reset();
-    window.addEventListener("pointerdown", reset);
-    window.addEventListener("keydown", reset);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("pointerdown", reset);
-      window.removeEventListener("keydown", reset);
-    };
-  }, [unlocked, lock]);
+  const invalidate=useCallback(()=>{epoch.current++;},[]);
+  const openDevice = useCallback(async () => {
+    const ticket = ++epoch.current;
+    setOpening(true);setBusy(true);setError("");
+    try {
+      const keys = await deviceVaultKeys(), local = cached();
+      let remote;
+      try { remote = cloudEnabled ? await vaultInfo() : null; }
+      catch { if (!local) throw Error("Connect to the internet to load your saved logins."); }
+      if (ticket !== epoch.current) return;
+      if (!keys) {
+        if (local || remote?.initialized) {setNeedsConnection(true);return;}
+        const generated = await deriveVaultKeys(crypto.randomUUID()+crypto.randomUUID());
+        const envelope = await encryptVault([],generated);
+        if (ticket !== epoch.current) return;
+        await rememberVaultKeys(generated);
+        remember({envelope,revision:"",dirty:true});
+        setSession({entries:[],keys:generated,revision:""});
+        if (cloudEnabled) {
+          const revision = await saveRemoteVault(envelope,generated.token,"");
+          if (ticket !== epoch.current) return;
+          remember({envelope,revision,dirty:false});
+          setSession({entries:[],keys:generated,revision});
+        }
+        setNeedsConnection(false);return;
+      }
+      let copy = local;
+      if (remote?.initialized && !local?.dirty) copy={...await readRemoteVault(keys.token),dirty:false};
+      if (!copy) throw Error("This device cannot find its saved login data. Try again when connected.");
+      const entries = await decryptVault(copy.envelope,keys);
+      if (ticket !== epoch.current) return;
+      remember(copy);
+      setSession({entries,keys,revision:copy.revision});setNeedsConnection(false);
+      if (copy.dirty && cloudEnabled && remote && remote.revision === copy.revision) {
+        const revision=await saveRemoteVault(copy.envelope,keys.token,copy.revision);
+        if(ticket!==epoch.current)return;
+        remember({...copy,revision,dirty:false});setSession({entries,keys,revision});
+      } else if(copy.dirty && remote?.initialized && remote.revision!==copy.revision) setError("Another device changed this list. Your changes are saved on this device.");
+    } catch(e) {
+      if(ticket===epoch.current)setError(e instanceof Error?e.message:"Could not load your saved logins.");
+    } finally {if(ticket===epoch.current){setOpening(false);setBusy(false);}}
+  },[cloudEnabled]);
+  useEffect(()=>{
+    let active=true;
+    void Promise.resolve().then(()=>{if(active)void openDevice();});
+    return()=>{active=false;invalidate();};
+  },[openDevice,invalidate]);
   async function unlock(password: string, create: boolean, cloudOnly = false) {
     if (busy) return;
     const ticket = ++epoch.current;
@@ -96,12 +123,18 @@ export function useVault(cloudEnabled: boolean) {
         const entries = await decryptVault(copy.envelope, keys);
         if (ticket !== epoch.current) return;
         remember({ ...copy, dirty: false });
+        await rememberVaultKeys(keys);
+        if (ticket !== epoch.current) return;
+        setNeedsConnection(false);
         setSession({ entries, keys, revision: copy.revision });
         setMessage("Encrypted vault synced.");
       } else if (local) {
         const keys = await deriveVaultKeys(password, local.envelope.salt);
         const entries = await decryptVault(local.envelope, keys);
         if (ticket !== epoch.current) return;
+        await rememberVaultKeys(keys);
+        if (ticket !== epoch.current) return;
+        setNeedsConnection(false);
         setSession({ entries, keys, revision: local.revision });
         setMessage(
           local.dirty
@@ -128,6 +161,9 @@ export function useVault(cloudEnabled: boolean) {
           revision = await saveRemoteVault(envelope, keys.token, "");
         if (ticket !== epoch.current) return;
         remember({ envelope, revision, dirty: !cloudEnabled });
+        await rememberVaultKeys(keys);
+        if (ticket !== epoch.current) return;
+        setNeedsConnection(false);
         setSession({ entries: [], keys, revision });
         setMessage(
           cloudEnabled
@@ -148,11 +184,12 @@ export function useVault(cloudEnabled: boolean) {
       if (ticket === epoch.current) setBusy(false);
     }
   }
-  async function save(entries: VaultEntry[]) {
+  const save=useCallback(async (entries: VaultEntry[]) => {
     if (!session || busy) return false;
     const ticket = epoch.current;
     setBusy(true);
     setError("");
+    let savedLocally=false;
     try {
       const envelope = await encryptVault(entries, session.keys);
       if (ticket !== epoch.current) return false;
@@ -162,6 +199,7 @@ export function useVault(cloudEnabled: boolean) {
         dirty: true,
       };
       remember(copy);
+      savedLocally=true;
       setSession({ ...session, entries });
       setMessage("Saved encrypted on this device.");
       if (cloudEnabled) {
@@ -173,20 +211,39 @@ export function useVault(cloudEnabled: boolean) {
         if (ticket !== epoch.current) return false;
         remember({ envelope, revision, dirty: false });
         setSession({ ...session, entries, revision });
-        setMessage("Encrypted vault synced.");
+        setMessage("Saved.");
       }
       return true;
     } catch (e) {
       if (ticket === epoch.current)
         setError(e instanceof Error ? e.message : "Could not save vault.");
-      return false;
+      return ticket === epoch.current && savedLocally;
     } finally {
       if (ticket === epoch.current) setBusy(false);
     }
-  }
+  },[session,busy,cloudEnabled]);
   async function sync() {
     if (session) await save(session.entries);
   }
+  async function loadLatest() {
+    if(!session||busy)return;
+    const ticket=epoch.current;setBusy(true);setError("");
+    try{
+      const copy=await readRemoteVault(session.keys.token);
+      const entries=await decryptVault(copy.envelope,session.keys);
+      if(ticket!==epoch.current)return;
+      const pending=cached();
+      if(pending?.dirty)localStorage.setItem("login-vault.recovery.v1",JSON.stringify(pending));
+      remember({...copy,dirty:false});setSession({entries,keys:session.keys,revision:copy.revision});
+    }catch(e){if(ticket===epoch.current)setError(e instanceof Error?e.message:"Could not load the latest logins.");}
+    finally{if(ticket===epoch.current)setBusy(false);}
+  }
+  useEffect(()=>{
+    if(!cloudEnabled || !session)return;
+    const online=()=>{if(cached()?.dirty)void save(session.entries);};
+    window.addEventListener("online",online);
+    return()=>window.removeEventListener("online",online);
+  },[cloudEnabled,session,save]);
   function exportEncrypted() {
     const copy = cached();
     if (!copy) return;
@@ -217,6 +274,8 @@ export function useVault(cloudEnabled: boolean) {
         dirty: true,
       });
       lock();
+      await rememberVaultKeys(null);
+      setNeedsConnection(true);
       setMessage(
         "Encrypted backup imported. Unlock with that vault's master password.",
       );
@@ -226,6 +285,10 @@ export function useVault(cloudEnabled: boolean) {
   }
   return {
     session,
+    opening,
+    needsConnection,
+    retryOpen: openDevice,
+    loadLatest,
     busy,
     message,
     error,

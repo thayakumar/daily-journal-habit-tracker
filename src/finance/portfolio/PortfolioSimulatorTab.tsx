@@ -243,11 +243,11 @@ export function PortfolioSimulatorTab({
         </Field>
       </div>
       {!validSim ? (
-        <p role="alert" className="mt-4 text-sm text-[#D95D39]">
+        <p role="alert" className="mt-4 text-base text-[#D95D39]">
           Check the price, deposit, interest and term.
         </p>
       ) : !simAccount || !latestSnapshot(p, simAccount.id) ? (
-        <p className="mt-4 text-sm text-amber-700">
+        <p className="mt-4 text-base text-amber-700">
           Add and value a liquid account to compare available money.
         </p>
       ) : (
@@ -266,7 +266,7 @@ export function PortfolioSimulatorTab({
                   key={String(label)}
                   className="rounded-xl border border-[#EFE8DC] bg-[#FAF7F2] p-3 sm:p-4"
                 >
-                  <p className="text-[11px] font-semibold text-[#6E6358] sm:text-xs">
+                  <p className="text-base font-semibold text-[#6E6358] sm:text-base">
                     {label}
                   </p>
                   <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D] sm:text-xl">
@@ -276,7 +276,7 @@ export function PortfolioSimulatorTab({
               ))}
             </div>
             {sim.method === "loan" && scenario.principal > 0 && (
-              <p className="mt-4 text-sm text-[#62584E]">
+              <p className="mt-4 text-base text-[#62584E]">
                 Estimated final payment: {addMonths(today, sim.months)} (first
                 payment assumed next month).
               </p>
@@ -286,14 +286,14 @@ export function PortfolioSimulatorTab({
               scenario.headroomAfter < 0) && (
               <p
                 role="status"
-                className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800"
+                className="mt-4 rounded-xl bg-amber-50 p-4 text-base text-amber-800"
               >
                 This scenario exceeds the funding balance, reserve floor or
                 recorded monthly headroom. Adjust the assumptions before
                 committing.
               </p>
             )}
-            <p className="mt-4 text-xs leading-relaxed text-[#62584E]">
+            <p className="mt-4 text-base leading-relaxed text-[#62584E]">
               Headroom uses the lower of planned savings and logged surplus,
               including scheduled Portfolio commitments in the selected cycle.
               Sync commitments to show these in Monthly Budget. Estimates assume
@@ -301,7 +301,7 @@ export function PortfolioSimulatorTab({
               compares your inputs rather than approving a loan.
             </p>
             {simGoal && baselineGoal && changedGoal && (
-              <p className="mt-4 rounded-xl bg-[#EDF2F8] p-4 text-sm text-[#355380]">
+              <p className="mt-4 rounded-xl bg-[#EDF2F8] p-4 text-base text-[#355380]">
                 {simGoal.name}: estimated completion{" "}
                 {baselineGoal.completion || "unknown"} →{" "}
                 {changedGoal.completion || "not funded at this rate"}. Assumes

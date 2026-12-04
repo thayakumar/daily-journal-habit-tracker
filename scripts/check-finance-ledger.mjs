@@ -159,31 +159,32 @@ try {
   await page.getByRole("tab", { name: "Transactions", exact: true }).click();
   await page.getByRole("button",{name:"Bulk Upload",exact:true}).click();
   await page
-    .getByLabel("Statement paying account", { exact: true })
+    .getByLabel("Pay from", { exact: true })
     .selectOption({ label: "Shopee" });
   await page
-    .getByLabel("Statement spending limit (optional)", { exact: true })
+    .getByLabel("Budget (optional)", { exact: true })
     .selectOption({ label: "Large purchase" });
   const imported = page.getByRole("dialog");
+  await imported.getByRole("tab",{name:"Paste text",exact:true}).click();
   await imported
-    .getByLabel("Extracted text (or paste transaction text)")
+    .getByLabel("Transaction text")
     .fill("28/11/2026 Coffee 10.00\n28/11/2026 Coffee 10.00");
   await imported
-    .getByRole("button", { name: "Build review rows", exact: true })
+    .getByRole("button", { name: "Review transactions", exact: true })
     .click();
   await imported.getByRole("checkbox",{name:"Import row 1",exact:true}).click();
   await imported.getByRole("checkbox",{name:"Import row 2",exact:true}).click();
   await imported
-    .getByRole("button", { name: "Import 2 reviewed expenses", exact: true })
+    .getByRole("button", { name: "Import 2 transactions", exact: true })
     .click();
   await imported.getByText(/Possible duplicate:/).waitFor();
   await imported
     .getByLabel(
-      "Keep genuine repeated purchases (I reviewed possible duplicates)",
+      "These are separate purchases",
     )
     .check();
   await imported
-    .getByRole("button", { name: "Import 2 reviewed expenses", exact: true })
+    .getByRole("button", { name: "Import 2 transactions", exact: true })
     .click();
   await imported.waitFor({ state: "hidden" });
   assert.equal(

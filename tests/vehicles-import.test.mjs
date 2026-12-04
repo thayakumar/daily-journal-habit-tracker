@@ -9,6 +9,7 @@ import {
 } from "../src/finance/portfolio-model.ts";
 import {
   parseStatement,
+  parseStatementForCycle,
   duplicateExpense,
 } from "../src/finance/statement-import.ts";
 import {
@@ -167,6 +168,12 @@ test("OCR candidates preserve dates, flag credits/running balances and require e
     ]),
     true,
   );
+});
+test("statement dates without years follow the selected salary cycle across New Year",()=>{
+ const cycle={start:"2026-11-26",end:"2027-01-27"};
+ const rows=parseStatementForCycle("26 Nov Coffee RM15.00\n02 Jan Groceries RM30.00\n04/12/2025 Explicit old date RM10.00",cycle);
+ assert.deepEqual(rows.map(r=>r.date),["2026-11-26","2027-01-02","2025-12-04"]);
+ assert.equal(parseStatementForCycle("26 Nov Coffee RM15.00",{start:"2026-11-26",end:"2026-12-25"})[0].date,"2026-11-26");
 });
 const tab = {
   name: "Nov 26",

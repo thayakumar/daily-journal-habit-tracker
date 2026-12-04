@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Field, inputClass } from "../../workspace/ui";
+import { InfoButton } from "../components/InfoButton";
 
 const formatter = new Intl.NumberFormat("en-MY", {
   style: "currency",
@@ -40,7 +41,7 @@ export function MoneyField({
         onChange={(e) => onChange(e.target.value)}
       />
       {hint && (
-        <span className="text-xs font-normal text-[#6E6358]">{hint}</span>
+        <span className="text-base font-normal text-[#6E6358]">{hint}</span>
       )}
     </Field>
   );
@@ -92,7 +93,7 @@ export function Notice({
   return (
     <p
       role={error ? "alert" : "status"}
-      className={`rounded-xl px-3 py-2 text-sm ${error ? "bg-red-50 text-red-800" : "bg-[#EEF5F0] text-[#356651]"}`}
+      className={`rounded-xl px-3 py-2 text-base ${error ? "bg-red-50 text-red-800" : "bg-[#EEF5F0] text-[#356651]"}`}
     >
       {children}
     </p>
@@ -109,11 +110,10 @@ export function Metric({
 }) {
   return (
     <div className="min-w-0 rounded-2xl border border-[#E7DDD0] bg-white p-4">
-      <p className="text-xs font-semibold text-[#6E6358]">{title}</p>
-      <p className="mt-1 break-words text-2xl font-bold tracking-tight text-[#24201D]">
+      <div className="flex items-center justify-between gap-2"><p className="text-base font-semibold text-[#6E6358]">{title}</p><InfoButton label={title}>{help}</InfoButton></div>
+      <p className={`mt-1 break-words text-3xl font-bold tracking-tight tabular-nums ${value!==null&&value<0?"text-[#B84727]":/income|savings|remaining/i.test(title)?"text-[#356651]":"text-[#24201D]"}`}>
         {value === null ? "Not known" : minorMoney(value)}
       </p>
-      <p className="mt-2 text-xs leading-relaxed text-[#6E6358]">{help}</p>
     </div>
   );
 }

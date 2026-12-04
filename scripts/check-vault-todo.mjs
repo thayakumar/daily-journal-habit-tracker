@@ -5,7 +5,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { mcpFixture } from "../tests/mcp-fixture.mjs";
 import { createWorkspace } from "../src/workspace/model.ts";
-const port = 5194,
+import { deriveVaultKeys,encryptVault,decryptVault } from "../src/vault/crypto.ts";
+import { createHash } from "node:crypto";
+const port = 5196,
   base = `http://127.0.0.1:${port}/daily-journal-habit-tracker/`;
 const server = spawn(
   process.execPath,
@@ -39,6 +41,9 @@ for (const kind of ["personal", "wishlist", "grocery", "watch"])
       due: "",
     });
 f.seed(w);
+const master="synthetic master password",secret="synthetic-login-password";
+const legacyKeys=await deriveVaultKeys(master), legacyEnvelope=await encryptVault([],legacyKeys);
+f.db.prepare("INSERT INTO kv_state VALUES(?,?,?,?)").run("login-vault",JSON.stringify({envelope:legacyEnvelope,verifier:createHash("sha256").update(legacyKeys.token).digest("hex")}),"legacy-vault",1);
 let browser;
 const errors = [],
   outbound = [];
@@ -135,141 +140,64 @@ try {
     .filter({ hasText: "Brain dump" })
     .filter({ has: page.locator('a[href="#personal"]') });
   assert.equal(await group.count(), 1);
-  await page.goto(base + "#vault");
-  await page.getByRole("button", { name: "First time? Create vault" }).click();
-  const master = "synthetic master password",
-    secret = "synthetic-login-password";
-  await page.getByLabel("Master password", { exact: true }).fill(master);
-  await page.getByLabel("Confirm master password").fill(master);
-  await page.getByRole("button", { name: "Create vault", exact: true }).click();
-  await page.getByRole("button", { name: "Add login", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Add login", exact: true }).click();
-  await page
-    .getByLabel("Service / account name", { exact: true })
-    .fill("QA Bank");
-  await page
-    .getByLabel("Username / email", { exact: true })
-    .fill("qa@example.test");
-  await page.getByLabel("Login password", { exact: true }).fill(secret);
-  await page.getByRole("button", { name: "Save login", exact: true }).click();
-  await page.getByRole("heading", { name: "QA Bank", exact: true }).waitFor();
-  assert.equal(
-    await page
-      .getByLabel("Password for QA Bank", { exact: true })
-      .getAttribute("type"),
-    "password",
-  );
-  const cache = await page.evaluate(() =>
-    localStorage.getItem("login-vault.encrypted.v1"),
-  );
-  assert.ok(!cache.includes(secret));
-  assert.ok(!cache.includes("qa@example.test"));
-  assert.ok(
-    outbound.every(
-      (body) =>
-        !body.includes(secret) &&
-        !body.includes(master) &&
-        !body.includes("qa@example.test"),
-    ),
-  );
-  // Offline reload has no backend feature flags: encrypted edits must still remain pending.
-  offline = true;
-  await page.reload();
-  await page.getByLabel("Master password", { exact: true }).fill(master);
-  await page.getByRole("button", { name: "Unlock vault", exact: true }).click();
-  await page.getByRole("heading", { name: "QA Bank", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Edit QA Bank", exact: true }).click();
-  await page
-    .getByLabel("Login password", { exact: true })
-    .fill("offline-synthetic-password");
-  await page.getByRole("button", { name: "Save login", exact: true }).click();
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
-  assert.equal(
-    await page.evaluate(
-      () => JSON.parse(localStorage.getItem("login-vault.encrypted.v1")).dirty,
-    ),
-    true,
-  );
-  offline = false;
-  await page.reload();
-  await page.getByLabel("Master password", { exact: true }).fill(master);
-  await page.getByRole("button", { name: "Unlock vault", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Show password for QA Bank", exact: true })
-    .click();
-  assert.equal(
-    await page.getByLabel("Password for QA Bank", { exact: true }).inputValue(),
-    "offline-synthetic-password",
-  );
-  await page.getByRole("button", { name: "Sync vault", exact: true }).click();
-  await page
-    .getByRole("status")
-    .filter({ hasText: "Encrypted vault synced." })
-    .waitFor();
-  await page.getByRole("button", { name: "Lock vault", exact: true }).click();
-  await page
-    .getByLabel("Master password", { exact: true })
-    .fill("wrong master password");
-  await page.getByRole("button", { name: "Unlock vault", exact: true }).click();
+  await page.goto(base+"#vault");
+  await page.getByLabel("Existing vault password",{exact:true}).fill("wrong master password");
+  await page.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
   await page.getByRole("alert").waitFor();
-  assert.equal(
-    await page.getByRole("heading", { name: "QA Bank", exact: true }).count(),
-    0,
-  );
-  await page.getByLabel("Master password", { exact: true }).fill(master);
-  await page.getByRole("button", { name: "Unlock vault", exact: true }).click();
-  await page.getByRole("heading", { name: "QA Bank", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Edit QA Bank", exact: true }).click();
-  await page
-    .getByLabel("Login password", { exact: true })
-    .fill("updated-synthetic-password");
-  await page.getByRole("button", { name: "Save login", exact: true }).click();
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
-  await page
-    .getByRole("button", { name: "Show password for QA Bank", exact: true })
-    .click();
-  assert.equal(
-    await page.getByLabel("Password for QA Bank", { exact: true }).inputValue(),
-    "updated-synthetic-password",
-  );
-  for (const width of [360, 390, 768, 1280]) {
-    await page.setViewportSize({ width, height: 950 });
-    assert.equal(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
-      ),
-      true,
-      `Vault overflow at ${width}`,
-    );
-  }
-  await page.setViewportSize({ width: 1280, height: 950 });
-  await mkdir("work/vault-todo", { recursive: true });
-  await page.screenshot({
-    path: "work/vault-todo/vault.png",
-    fullPage: true,
-    animations: "disabled",
-  });
-  // A second browser device unlocks the same encrypted cloud copy.
-  const otherContext = await browser.newContext();
-  await otherContext.route("https://vault.test/**", routeApi);
-  const second = await otherContext.newPage();
-  await second.goto(base + "#vault");
-  await second.getByLabel("Master password", { exact: true }).fill(master);
-  await second
-    .getByRole("button", { name: "Unlock vault", exact: true })
-    .click();
-  await second.getByRole("heading", { name: "QA Bank", exact: true }).waitFor();
-  second.on("dialog", (dialog) => dialog.accept());
-  await second
-    .getByRole("button", { name: "Delete QA Bank", exact: true })
-    .click();
-  await second
-    .getByText("Your vault is empty. Add your first login.")
-    .waitFor();
+  await page.getByLabel("Existing vault password",{exact:true}).fill(master);
+  await page.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
+  await page.getByRole("button",{name:"Add login",exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:/Lock vault|Unlock vault|Create vault/}).count(),0);
+  await page.getByRole("button",{name:"Add login",exact:true}).click();
+  await page.getByLabel("Service / account name",{exact:true}).fill("QA Bank");
+  await page.getByLabel("Username / email",{exact:true}).fill("qa@example.test");
+  await page.getByLabel("Login password",{exact:true}).fill(secret);
+  await page.getByRole("button",{name:"Save login",exact:true}).click();
+  await page.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Password for QA Bank",{exact:true}).getAttribute("type"),"text");
+  const cache=await page.evaluate(()=>localStorage.getItem("login-vault.encrypted.v1"));
+  assert.ok(!cache.includes(secret));assert.ok(!cache.includes("qa@example.test"));
+  assert.ok(outbound.every(body=>!body.includes(secret)&&!body.includes(master)&&!body.includes("qa@example.test")));
+  await page.reload();
+  await page.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Existing vault password",{exact:true}).count(),0);
+  offline=true;await page.reload();
+  await page.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Edit QA Bank",exact:true}).click();
+  await page.getByLabel("Login password",{exact:true}).fill("offline-synthetic-password");
+  await page.getByRole("button",{name:"Save login",exact:true}).click();
+  await page.getByRole("dialog").waitFor({state:"hidden"});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("login-vault.encrypted.v1")).dirty),true);
+  offline=false;await page.reload();
+  await page.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("login-vault.encrypted.v1")).dirty===false);
+  assert.equal(await page.getByLabel("Password for QA Bank",{exact:true}).inputValue(),"offline-synthetic-password");
+  await page.getByRole("button",{name:"Edit QA Bank",exact:true}).click();
+  await page.getByLabel("Login password",{exact:true}).fill("updated-synthetic-password");
+  await page.getByRole("button",{name:"Save login",exact:true}).click();
+  await page.getByRole("dialog").waitFor({state:"hidden"});
+  for(const width of [360,390,768,1280]){await page.setViewportSize({width,height:950});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+  await mkdir("work/vault-todo",{recursive:true});
+  await page.screenshot({path:"work/vault-todo/vault.png",fullPage:true});
+  const otherContext=await browser.newContext();await otherContext.route("https://vault.test/**",routeApi);
+  const second=await otherContext.newPage();await second.goto(base+"#vault");
+  await second.getByLabel("Existing vault password",{exact:true}).fill(master);
+  await second.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
+  await second.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  await second.reload();await second.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  second.on("dialog",dialog=>dialog.accept());
+  await second.getByRole("button",{name:"Delete QA Bank",exact:true}).click();
+  await second.getByText("Your vault is empty. Add your first login.").waitFor();
   await otherContext.close();
-  // First device cannot overwrite the newer deletion with its stale unlocked copy.
-  await page.getByRole("button", { name: "Sync vault", exact: true }).click();
-  await page.getByRole("alert").filter({ hasText: "Another device" }).waitFor();
+  await page.getByRole("button",{name:"Edit QA Bank",exact:true}).click();
+  await page.getByLabel("Login password",{exact:true}).fill("stale-edit");
+  await page.getByRole("button",{name:"Save login",exact:true}).click();
+  await page.getByRole("alert").filter({hasText:"Another device"}).waitFor();
+  const cloud=JSON.parse(f.db.prepare("SELECT value FROM kv_state WHERE key='login-vault'").get().value);
+  assert.deepEqual(await decryptVault(cloud.envelope,legacyKeys),[]);
+  await page.getByRole("button",{name:"Use latest saved list",exact:true}).click();
+  await page.getByText("Your vault is empty. Add your first login.").waitFor();
+  assert.ok(await page.evaluate(()=>!!localStorage.getItem("login-vault.recovery.v1")));
   await page.goto(base + "#personal");
   await page.setViewportSize({ width: 360, height: 950 });
   await page.getByRole("heading", { name: "Todo list", exact: true }).waitFor();
@@ -296,35 +224,33 @@ try {
     fullPage: true,
     animations: "disabled",
   });
-  // An in-flight response cannot unlock the vault again after its inactivity lock.
-  const lateContext = await browser.newContext();
-  await lateContext.route("https://vault.test/**", routeApi);
-  const late = await lateContext.newPage();
-  await late.goto(base + "#vault");
-  await late.getByLabel("Master password", { exact: true }).fill(master);
-  await late.getByRole("button", { name: "Unlock vault", exact: true }).click();
-  await late.getByRole("button", { name: "Add login", exact: true }).waitFor();
-  await late.clock.install();
-  await late.getByRole("button", { name: "Add login", exact: true }).click();
-  await late
-    .getByLabel("Service / account name", { exact: true })
-    .fill("Late response test");
-  holdNextSave = true;
-  await late.getByRole("button", { name: "Save login", exact: true }).click();
-  for (let i = 0; i < 50 && !releaseSave; i++)
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.ok(releaseSave, "Save request was held");
-  await late.clock.fastForward(601000);
-  await late
-    .getByRole("heading", { name: "Unlock your vault", exact: true })
-    .waitFor();
-  releaseSave();
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  assert.equal(
-    await late.getByRole("button", { name: "Add login", exact: true }).count(),
-    0,
-  );
+  // Idle time no longer locks the vault, including while a save is in flight.
+  const lateContext=await browser.newContext();await lateContext.route("https://vault.test/**",routeApi);
+  const late=await lateContext.newPage();await late.goto(base+"#vault");
+  await late.getByLabel("Existing vault password",{exact:true}).fill(master);
+  await late.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
+  await late.getByRole("button",{name:"Add login",exact:true}).waitFor();
+  await late.clock.install();await late.getByRole("button",{name:"Add login",exact:true}).click();
+  await late.getByLabel("Service / account name",{exact:true}).fill("Late response test");
+  holdNextSave=true;await late.getByRole("button",{name:"Save login",exact:true}).click();
+  for(let i=0;i<50&&!releaseSave;i++)await new Promise(resolve=>setTimeout(resolve,20));
+  assert.ok(releaseSave);await late.clock.fastForward(601000);
+  assert.equal(await late.getByLabel("Existing vault password",{exact:true}).count(),0);
+  releaseSave();await late.getByRole("heading",{name:"Late response test",exact:true}).waitFor();
   await lateContext.close();
+  // A brand-new vault starts without any create/unlock form and survives reload.
+  f.db.prepare("DELETE FROM kv_state WHERE key='login-vault'").run();
+  const freshContext=await browser.newContext();await freshContext.route("https://vault.test/**",routeApi);
+  const fresh=await freshContext.newPage();await fresh.goto(base+"#vault");
+  await fresh.getByRole("button",{name:"Add login",exact:true}).waitFor();
+  assert.equal(await fresh.getByLabel("Existing vault password",{exact:true}).count(),0);
+  await fresh.getByRole("button",{name:"Add login",exact:true}).click();
+  await fresh.getByLabel("Service / account name",{exact:true}).fill("Automatic vault");
+  await fresh.getByLabel("Login password",{exact:true}).fill("synthetic-new-vault-password");
+  await fresh.getByRole("button",{name:"Save login",exact:true}).click();
+  await fresh.getByRole("heading",{name:"Automatic vault",exact:true}).waitFor();
+  await fresh.reload();await fresh.getByRole("heading",{name:"Automatic vault",exact:true}).waitFor();
+  await freshContext.close();
   assert.deepEqual(errors, []);
   await writeFile(
     "work/vault-todo/results.json",
@@ -339,7 +265,7 @@ try {
         secondDevice: true,
         conflict: true,
         offlineReloadPreserved: true,
-        lateSaveCannotUnlock: true,
+        noIdleLock: true,
         viewports: [360, 390, 768, 1280],
         errors,
       },

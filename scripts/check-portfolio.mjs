@@ -358,7 +358,7 @@ try {
       await section("loans");
       await page.getByRole("button", { name: "Add loan", exact: true }).click();
       await fill("Name", "QA Loan");
-      await fill("Outstanding principal (RM)", 1000);
+      await fill("Opening baseline principal (RM)", 1000);
       await fill("Original principal (RM)", 1000);
       await fill("Annual interest rate (%)", 6);
       await fill("Monthly instalment (RM)", 100);
@@ -485,7 +485,7 @@ try {
         .getByRole("heading", { name: "QA Cash", exact: true })
         .waitFor();
       await page
-        .getByText("Optional monthly reconciliation & budget links", {
+        .getByText("Optional monthly comparison", {
           exact: true,
         })
         .click();
