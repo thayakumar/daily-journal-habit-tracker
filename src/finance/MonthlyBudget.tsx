@@ -444,7 +444,7 @@ export function MonthlyBudget({
                     kind === "balance"
                       ? "Enter balances for this cycle. These are snapshots, separate from your monthly surplus."
                       : kind === "budget"
-                        ? "Choose which expense categories count towards each budget."
+                        ? "Categories suggest a spending limit in quick entry. Spent follows the limit selected on each actual payment; outside-limit purchases do not use this allowance. For bulk imports, choose the statement spending limit."
                         : kind === "commitment" ? "Expected bills, not payments. Record actual payments in Transactions → Commitments; the planned amount is never deducted twice." : undefined
                   }
                   action={

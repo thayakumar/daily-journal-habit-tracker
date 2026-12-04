@@ -7,9 +7,10 @@ import { parseMoneyMinor, moneyMinor, type FinanceLedger, type TransactionDraft 
 import { MoneyField, SelectField, Notice } from "./LedgerPrimitives";
 import { occurrenceResult } from "./calculations";
 
-export function QuickEntry({ ledger, commitmentIds, start, end, receiptReady, financeResetId, onSave }: {
+export function QuickEntry({ ledger, commitmentIds, budgetSuggestions, start, end, receiptReady, financeResetId, onSave }: {
   ledger: FinanceLedger;
   commitmentIds: string[];
+  budgetSuggestions: Record<string, string>;
   start: string;
   end: string;
   receiptReady: boolean;
@@ -65,7 +66,7 @@ export function QuickEntry({ ledger, commitmentIds, start, end, receiptReady, fi
         <MoneyField label="Amount (RM)" value={amount} onChange={setAmount} hint={kind === "income" ? "Salary, gifts, petty cash and RM0.01 hibah / interest are supported." : undefined} />
         <Field label={kind === "income" ? "Income description" : "Expense item"}><input aria-label="Quick description" className={inputClass} required maxLength={500} placeholder={kind === "income" ? "Salary, hibah, gift…" : "What did you pay for?"} value={description} onChange={e=>setDescription(e.target.value)} /></Field>
         <SelectField label={kind === "income" ? "Receive into" : "Pay from"} value={accountId} onChange={setAccountId} options={ledger.accounts.filter(a=>!a.closedOn)} />
-        <SelectField label={kind === "income" ? "Income category" : "Expense category"} value={categoryId} options={categories} onChange={v=>{setCategoryId(v);setOccurrenceId("");}} />
+        <SelectField label={kind === "income" ? "Income category" : "Expense category"} value={categoryId} options={categories} onChange={v=>{setCategoryId(v);setOccurrenceId("");setBudgetId(budgets.some(b=>b.id===budgetSuggestions[v]) ? budgetSuggestions[v] : "");}} />
         {commitment ? <SelectField label="Which monthly commitment?" value={occurrenceId} options={commitments.map(o=>({id:o.id,name:`${o.name} · outstanding ${moneyMinor(occurrenceResult(ledger,o.id).outstandingMinor)}`}))} onChange={v=>{setOccurrenceId(v);const o=commitments.find(x=>x.id===v);if(o){setDescription(o.name);setAmount((occurrenceResult(ledger,o.id).outstandingMinor/100).toFixed(2));}}} /> : kind === "expense" && <SelectField label="Count against spending limit (optional)" value={budgetId} onChange={setBudgetId} options={budgets} required={false} empty="Outside spending limits · still counted as spending" />}
       </div>
       {kind === "expense" && !commitment && <p className="text-xs text-[#6E6358]">A spending limit tracks how much is left from a Monthly Budget envelope or an extra limit you created. It is separate from the bank you pay with. Leave it blank for purchases outside those limits.</p>}

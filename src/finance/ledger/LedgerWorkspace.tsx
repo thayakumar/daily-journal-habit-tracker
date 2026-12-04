@@ -66,6 +66,7 @@ export function LedgerWorkspace({
   const choices = entryLedger(ledger, data.financePlanning);
   const cycleId = data.financePlanning?.cycles.find(c => c.start === from && c.end === to)?.id;
   const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
+  const budgetSuggestions = Object.fromEntries((data.financePlanning?.rows ?? []).filter(r => r.kind === "budget" && r.cycleId === cycleId).flatMap(r => r.categories.flatMap(name => choices.categories.filter(c => c.kind === "expense" && !c.archived && c.name === name).map(c => [c.id, `plan:${r.id}`]))));
   function saveTransaction(draft: TransactionDraft) {
     saveBatch([
       ...entryDependencies(ledger, choices, draft),
@@ -265,7 +266,7 @@ export function LedgerWorkspace({
       {error && <Notice error>{error}</Notice>}
       {section === "transactions" && (
         <div className="rounded-2xl border border-[#E7DDD0] bg-white p-4 space-y-3">
-          <QuickEntry key={`${from}:${to}`} ledger={choices} commitmentIds={commitmentIds} start={from} end={to} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} />
+          <QuickEntry key={`${from}:${to}`} ledger={choices} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} start={from} end={to} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} />
           <div className="flex flex-wrap gap-2">
             <button
               className={primaryClass}

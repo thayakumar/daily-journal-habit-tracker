@@ -23,6 +23,7 @@ try {
  await page.getByLabel('Quick description').fill('Market purchase');
  await page.getByLabel('Amount (RM)',{exact:true}).fill('30');
  await category.selectOption({label:'Market shopping'});
+ assert.equal(await page.getByLabel('Count against spending limit (optional)').inputValue(),'plan:daily');
  await page.getByLabel('Count against spending limit (optional)').selectOption({label:'Daily shopping'});
  await page.getByRole('button',{name:'Save expense',exact:true}).click();
  await page.getByRole('row').filter({hasText:'Market purchase'}).waitFor();
