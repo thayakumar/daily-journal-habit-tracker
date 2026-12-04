@@ -65,12 +65,23 @@ export function freshFinance(
     },
   } as unknown as Workspace);
 }
+// The reset ID protects against stale data. Its original date is only a fallback:
+// the owner's edited starting cycle controls when new records may begin.
+export function financeStartsOn(workspace: Workspace): string | undefined {
+  const reset = workspace.financeReset;
+  if (!reset) return undefined;
+  const cycle = workspace.financePlanning?.cycles.find(
+    (c) => c.id === `finance-start:${reset.id}`,
+  );
+  return cycle && ledgerDate(cycle.start) ? cycle.start : reset.startsOn;
+}
 export function financeResetError(workspace: Workspace): string | null {
   const reset = workspace.financeReset;
   if (!reset) return null;
   if ((workspace.financeExpenses?.length ?? 0) > 0)
     return "Expense-only records have been retired. Record expenses in Transactions.";
-  const before = (date: string) => date < reset.startsOn;
+  const startsOn = financeStartsOn(workspace)!;
+  const before = (date: string) => date < startsOn;
   if (
     workspace.financeLedger?.accounts.some((a) => before(a.openingDate)) ||
     workspace.financeLedger?.transactions.some((t) => before(t.date)) ||
@@ -82,6 +93,6 @@ export function financeResetError(workspace: Workspace): string | null {
     workspace.financePortfolio?.loans.some((l) => before(l.asOf)) ||
     workspace.financePlanning?.cycles.some((c) => before(c.end))
   )
-    return `Finance starts on ${reset.startsOn}. Earlier records cannot be restored into this clean start.`;
+    return `Finance starts on ${startsOn}. Earlier records cannot be restored into this clean start.`;
   return null;
 }
