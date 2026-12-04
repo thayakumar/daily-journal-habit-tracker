@@ -558,7 +558,7 @@ export function Portfolio({
                 setTab(id);
                 setNotice("");
               }}
-              className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors duration-150 sm:text-[13px] ${
+              className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-base font-semibold capitalize transition-colors duration-150 sm:text-base ${
                 tab === id
                   ? "bg-[#24201D] text-white shadow-xs"
                   : "border border-[#E7DDD0] bg-white text-[#5C5248] hover:border-[#CFC1AE] hover:text-[#24201D]"
@@ -572,13 +572,13 @@ export function Portfolio({
       {!storageReady && (
         <p
           role="status"
-          className="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 text-xs text-amber-900"
+          className="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 text-base text-amber-900"
         >
           Portfolio changes save on this device. Update the planner connection
           to sync the new tables.
         </p>
       )}
-      <p className="text-xs text-[#6E6358]">
+      <p className="text-base text-[#6E6358]">
         For records on the same date, the most recently edited value takes
         precedence. Accounts linked to Transactions use their ledger balance;
         correct those through Transactions.
@@ -586,7 +586,7 @@ export function Portfolio({
       {notice && (
         <p
           role="status"
-          className="rounded-xl border border-[#EAE2D6] bg-white px-3.5 py-2.5 text-xs font-medium text-[#5C5248]"
+          className="rounded-xl border border-[#EAE2D6] bg-white px-3.5 py-2.5 text-base font-medium text-[#5C5248]"
         >
           {notice}
         </p>

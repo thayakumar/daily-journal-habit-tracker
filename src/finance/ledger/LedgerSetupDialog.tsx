@@ -195,7 +195,7 @@ export function LedgerSetupDialog({
   }
   return (
     <Dialog title={`${id ? "Edit" : "Add"} ${entity}`} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
         {entity !== "checkpoint" && (
           <Field label="Name">
             <input
@@ -358,7 +358,7 @@ export function LedgerSetupDialog({
           </Field>
         )}
         {["category", "budget"].includes(entity) && (
-          <label className="flex gap-2 text-sm">
+          <label className="flex gap-2 text-base">
             <input
               type="checkbox"
               checked={archived}

@@ -80,7 +80,7 @@ function FinanceRoom({
     </select>
   );
   return (
-    <div className="space-y-4 [&_select]:text-base">
+    <div className="space-y-4 [&_.text-xs]:text-base [&_.text-sm]:text-base [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
       <div
         role="tablist"
         aria-label="Finance modules"
@@ -112,7 +112,7 @@ function FinanceRoom({
       {data.financeReset && view === "settings" && (
         <p
           role="status"
-          className="rounded-xl bg-[#EEF5F0] px-4 py-3 text-sm text-[#356651]"
+          className="rounded-xl bg-[#EEF5F0] px-4 py-3 text-base text-[#356651]"
         >
           Finance starts on {financeStartsOn(data)}. Add your current
           account balances, income and budgets to begin.
@@ -160,7 +160,7 @@ function FinanceRoom({
             storageReady={portfolioReady}
             cycleDisclosure={
               <details className="rounded-xl border border-[#E7DDD0] p-3">
-                <summary className="cursor-pointer text-sm font-semibold">
+                <summary className="cursor-pointer text-base font-semibold">
                   Optional monthly comparison
                 </summary>
                 <div className="mt-3">{selector}</div>

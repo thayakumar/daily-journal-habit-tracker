@@ -1,15 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   Copy,
-  Download,
   Eye,
   EyeOff,
-  KeyRound,
-  LockKeyhole,
   Pencil,
   Plus,
-  RefreshCw,
-  Upload,
 } from "lucide-react";
 import { Dialog } from "../workspace/Dialog";
 import { safeUrl, uid } from "../workspace/model";
@@ -25,197 +20,24 @@ import {
 import { useVault } from "./useVault";
 import type { VaultEntry } from "./crypto";
 type Vault = ReturnType<typeof useVault>;
-export default function LoginVault({
-  cloudEnabled,
-}: {
-  cloudEnabled: boolean;
-}) {
-  const vault = useVault(cloudEnabled);
-  const [cloudOnly, setCloudOnly] = useState(false);
-  const importRef = useRef<HTMLInputElement>(null);
-  return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <Card
-        compact
-        title="Login Vault"
-        subtitle="Keep passwords, usernames, and login notes together."
-      >
-        <div className="flex flex-wrap gap-2">
-          {vault.session && (
-            <>
-              <button
-                className={secondaryClass}
-                disabled={vault.busy}
-                onClick={() => vault.lock()}
-              >
-                <LockKeyhole className="h-4 w-4" />
-                Lock vault
-              </button>
-              {cloudEnabled && (
-                <button
-                  className={secondaryClass}
-                  disabled={vault.busy}
-                  onClick={() => void vault.sync()}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Sync vault
-                </button>
-              )}
-            </>
-          )}
-          <button className={secondaryClass} onClick={vault.exportEncrypted}>
-            <Download className="h-4 w-4" />
-            Export encrypted backup
-          </button>
-          <button
-            className={secondaryClass}
-            disabled={vault.busy}
-            onClick={() => importRef.current?.click()}
-          >
-            <Upload className="h-4 w-4" />
-            Import backup
-          </button>
-          {cloudEnabled && (
-            <button
-              className={secondaryClass}
-              disabled={vault.busy}
-              onClick={() => {
-                if (
-                  confirm(
-                    "Load the cloud vault? Export your encrypted local copy first if it has unsynced changes.",
-                  )
-                ) {
-                  vault.lock();
-                  setCloudOnly(true);
-                }
-              }}
-            >
-              Load cloud version
-            </button>
-          )}
-          <input
-            ref={importRef}
-            className="hidden"
-            type="file"
-            accept="application/json,.json"
-            aria-label="Import encrypted vault"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) {
-                setCloudOnly(false);
-                void vault.importEncrypted(file);
-              }
-              e.target.value = "";
-            }}
-          />
-        </div>
-        <p className="mt-3 text-xs text-[#6E6358]">
-          {cloudEnabled
-            ? "Only encrypted vault data syncs to the cloud. Your master password stays on this device."
-            : "Vault data is encrypted on this device. Cloud sync requires the fast backend."}{" "}
-          The vault locks after 10 minutes without activity.
-        </p>
-        {vault.message && (
-          <p role="status" className="mt-3 text-sm text-[#356651]">
-            {vault.message}
-          </p>
-        )}
-        {vault.error && (
-          <p role="alert" className="mt-3 text-sm text-red-700">
-            {vault.error}
-          </p>
-        )}
-      </Card>
-      {vault.session ? (
-        <VaultContents vault={vault} />
-      ) : (
-        <UnlockVault vault={vault} cloudOnly={cloudOnly} />
-      )}
-    </div>
-  );
+export default function LoginVault({cloudEnabled}:{cloudEnabled:boolean}) {
+  const vault=useVault(cloudEnabled || Boolean(import.meta.env.VITE_API_URL));
+  return <div className="mx-auto max-w-4xl space-y-5 [&_.text-xs]:text-base [&_.text-sm]:text-base [&_input]:text-base [&_label]:text-base">
+    <h2 className="text-2xl font-semibold">Login Vault</h2>
+    {vault.error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-700">{vault.error}</p>}
+    {vault.session&&/another device/i.test(vault.error)&&<button type="button" className={secondaryClass} disabled={vault.busy} onClick={()=>void vault.loadLatest()}>Use latest saved list</button>}
+    {vault.session ? <VaultContents vault={vault} /> : vault.opening ? <p role="status">Loading your logins…</p> : vault.needsConnection ? <ConnectExisting vault={vault} /> : <button type="button" className={primaryClass} disabled={vault.busy} onClick={()=>void vault.retryOpen()}>Try again</button>}
+  </div>;
 }
-function UnlockVault({
-  vault,
-  cloudOnly,
-}: {
-  vault: Vault;
-  cloudOnly: boolean;
-}) {
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [create, setCreate] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <Card
-      title={create ? "Create your vault" : "Unlock your vault"}
-      subtitle="Use one master password. It cannot be recovered if forgotten."
-    >
-      <form
-        className="max-w-md space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setError("");
-          if (create && password !== confirmPassword) {
-            setError("The master passwords do not match.");
-            return;
-          }
-          void vault.unlock(password, create, cloudOnly);
-        }}
-      >
-        <Field label="Master password">
-          <input
-            aria-label="Master password"
-            type="password"
-            autoComplete={create ? "new-password" : "current-password"}
-            className={inputClass}
-            required
-            minLength={create ? 10 : undefined}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </Field>
-        {create && (
-          <Field label="Confirm master password">
-            <input
-              aria-label="Confirm master password"
-              type="password"
-              autoComplete="new-password"
-              className={inputClass}
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-            />
-          </Field>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-red-700">
-            {error}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primaryClass} disabled={vault.busy}>
-            <KeyRound className="h-4 w-4" />
-            {vault.busy ? "Opening…" : create ? "Create vault" : "Unlock vault"}
-          </button>
-          {!cloudOnly && (
-            <button
-              type="button"
-              disabled={vault.busy}
-              className={secondaryClass}
-              onClick={() => {
-                setCreate(!create);
-                setError("");
-                setPassword("");
-                setConfirmPassword("");
-              }}
-            >
-              {create ? "I already have a vault" : "First time? Create vault"}
-            </button>
-          )}
-        </div>
-      </form>
-    </Card>
-  );
+function ConnectExisting({vault}:{vault:Vault}) {
+  const [password,setPassword]=useState("");
+  return <Card title="Keep your existing logins">
+    <p className="mb-4 text-base text-[#6E6358]">Enter the old vault password once. This device will open your saved logins automatically after that.</p>
+    <form className="max-w-md space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base" onSubmit={e=>{e.preventDefault();void vault.unlock(password,false);}}>
+      <Field label="Existing vault password"><input aria-label="Existing vault password" type="password" autoComplete="current-password" className={inputClass} required value={password} onChange={e=>setPassword(e.target.value)} /></Field>
+      <button type="submit" className={primaryClass} disabled={vault.busy}>{vault.busy?"Connecting…":"Keep my saved logins"}</button>
+    </form>
+  </Card>;
 }
 function VaultContents({ vault }: { vault: Vault }) {
   const [query, setQuery] = useState("");
@@ -341,21 +163,21 @@ function VaultContents({ vault }: { vault: Vault }) {
                       aria-label={`Password for ${entry.title}`}
                       className={`${inputClass} min-w-0 flex-1`}
                       readOnly
-                      type={revealed === entry.id ? "text" : "password"}
+                      type={revealed === entry.id ? "password" : "text"}
                       value={entry.password}
                       autoComplete="off"
                     />
                     <button
-                      aria-label={`${revealed === entry.id ? "Hide" : "Show"} password for ${entry.title}`}
+                      aria-label={`${revealed === entry.id ? "Show" : "Hide"} password for ${entry.title}`}
                       className="min-h-10 min-w-10"
                       onClick={() =>
                         setRevealed(revealed === entry.id ? null : entry.id)
                       }
                     >
                       {revealed === entry.id ? (
-                        <EyeOff className="mx-auto h-4 w-4" />
-                      ) : (
                         <Eye className="mx-auto h-4 w-4" />
+                      ) : (
+                        <EyeOff className="mx-auto h-4 w-4" />
                       )}
                     </button>
                     <button
@@ -401,7 +223,7 @@ function VaultContents({ vault }: { vault: Vault }) {
           onClose={() => setEditor(null)}
         >
           <form
-            className="space-y-4"
+            className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base"
             onSubmit={(e) => {
               e.preventDefault();
               if (!editor.title.trim()) {

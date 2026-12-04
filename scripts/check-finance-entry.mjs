@@ -52,10 +52,11 @@ try {
  assert.match(await budgetRow.innerText(),/30\.00/);assert.match(await budgetRow.innerText(),/270\.00/);
  await page.getByRole('tab',{name:'Transactions',exact:true}).click();
  await page.getByRole('button',{name:'Bulk Upload',exact:true}).click();
- await page.getByLabel('Statement paying account',{exact:true}).selectOption('mae');
+ await page.getByLabel('Pay from',{exact:true}).selectOption('mae');
  const dialog=page.getByRole('dialog');
- await dialog.getByLabel('Extracted text (or paste transaction text)').fill('04/12/2026 Coffee 10.00\n04/12/2026 Rent extra 20.00\n04/12/2026 Delete this row 5.00');
- await dialog.getByRole('button',{name:'Build review rows',exact:true}).click();
+ await dialog.getByRole('tab',{name:'Paste text',exact:true}).click();
+ await dialog.getByLabel('Transaction text').fill('04/12/2026 Coffee 10.00\n04/12/2026 Rent extra 20.00\n04/12/2026 Delete this row 5.00');
+ await dialog.getByRole('button',{name:'Review transactions',exact:true}).click();
  const importCategory=dialog.getByLabel('Category · row 1',{exact:true});
  await importCategory.waitFor();
  const options=await importCategory.locator('option').allTextContents();
@@ -67,7 +68,7 @@ try {
  await dialog.getByLabel('Category · row 2',{exact:true}).selectOption('Commitments');
  await dialog.getByLabel('Commitment · row 2',{exact:true}).selectOption('plan:rent');
  await dialog.screenshot({path:'work/quick-finance/bulk-controls.png'});
- await dialog.getByRole('button',{name:'Import 2 reviewed expenses',exact:true}).click();
+ await dialog.getByRole('button',{name:'Import 2 transactions',exact:true}).click();
  await dialog.waitFor({state:'hidden'});
  const ledger=await page.evaluate(()=>window.testFinance.financeLedger);
  assert.equal(ledger.transactions.length,5);assert.equal(ledger.transactions.filter(t=>t.occurrenceId==='plan:rent').length,2);

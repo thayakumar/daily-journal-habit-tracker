@@ -220,11 +220,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
         id="form-header"
         className="flex items-center justify-between gap-2 border-b border-[#EFE8DC] bg-[#FAF7F2]/70 px-4 py-2.5 sm:px-5 sm:py-3"
       >
-        <h2 className="font-display text-sm font-semibold text-[#24201D] sm:text-base">
+        <h2 className="font-display text-base font-semibold text-[#24201D] sm:text-base">
           New expense
         </h2>
         {!receiptReady && (
-          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-900">
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-base font-semibold text-amber-900">
             Local save
           </span>
         )}
@@ -234,13 +234,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
         <form
           id="expense-entry-form"
           onSubmit={handleSubmit}
-          className="space-y-3"
+          className="space-y-3 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base"
         >
           {/* Item Row */}
           <div id="input-group-item">
             <label
               htmlFor="expense-item-input"
-              className="mb-1 block text-[11px] font-semibold text-[#5C5248]"
+              className="mb-1 block text-base font-semibold text-[#5C5248]"
             >
               Item or description <span className="text-[#D95D39]">*</span>
             </label>
@@ -256,7 +256,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                 placeholder="e.g., Lunch, groceries, broadband"
                 value={item}
                 onChange={(e) => setItem(e.target.value)}
-                className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 py-2 pl-9 pr-3 text-sm text-[#24201D] placeholder:text-[#7C7064] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7]"
+                className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 py-2 pl-9 pr-3 text-base text-[#24201D] placeholder:text-[#7C7064] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7]"
               />
             </div>
           </div>
@@ -266,7 +266,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             <div id="input-group-amount" className="min-w-0">
               <label
                 htmlFor="expense-amount-input"
-                className="mb-1 block text-[11px] font-semibold text-[#5C5248]"
+                className="mb-1 block text-base font-semibold text-[#5C5248]"
               >
                 Amount (RM) <span className="text-[#D95D39]">*</span>
               </label>
@@ -284,7 +284,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 py-2 pl-9 pr-2.5 text-sm tabular-nums text-[#24201D] placeholder:text-[#7C7064] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7]"
+                  className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 py-2 pl-9 pr-2.5 text-base tabular-nums text-[#24201D] placeholder:text-[#7C7064] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7]"
                 />
               </div>
             </div>
@@ -292,7 +292,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             <div id="input-group-date" className="min-w-0">
               <label
                 htmlFor="expense-date-input"
-                className="mb-1 block text-[11px] font-semibold text-[#5C5248]"
+                className="mb-1 block text-base font-semibold text-[#5C5248]"
               >
                 Date <span className="text-[#D95D39]">*</span>
               </label>
@@ -309,7 +309,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   required
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 px-2.5 py-2 text-xs text-[#24201D] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7] sm:pl-8 sm:text-sm"
+                  className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 px-2.5 py-2 text-base text-[#24201D] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7] sm:pl-8 sm:text-base"
                 />
               </div>
             </div>
@@ -319,7 +319,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           <div id="input-group-category">
             <span
               id="expense-category-label"
-              className="mb-1.5 block text-[11px] font-semibold text-[#5C5248]"
+              className="mb-1.5 block text-base font-semibold text-[#5C5248]"
             >
               Category <span className="text-[#D95D39]">*</span>
             </span>
@@ -336,7 +336,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     key={meta.name}
                     type="button"
                     onClick={() => setSelectedCategory(meta.name)}
-                    className={`flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition-colors duration-150 ${
+                    className={`flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-base transition-colors duration-150 ${
                       isSelected
                         ? "border-[#D95D39] bg-[#FBECE7] font-semibold text-[#A83E20] shadow-xs"
                         : "border-[#E7DDD0] bg-[#FAF7F2]/70 text-[#5C5248] hover:border-[#D6C8B6] hover:bg-[#F3EDE3]"
@@ -374,11 +374,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     : "border-[#DFD5C6] bg-[#FAF7F2]/60 hover:bg-[#FAF7F2]"
                 }`}
               >
-                <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-[#5C5248]">
+                <span className="flex min-w-0 items-center gap-2 text-base font-medium text-[#5C5248]">
                   <FileUp className="h-4 w-4 shrink-0 text-[#6E6358]" />
                   <span className="truncate">Attach receipt (optional)</span>
                 </span>
-                <span className="shrink-0 rounded-lg border border-[#E7DDD0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3B342E]">
+                <span className="shrink-0 rounded-lg border border-[#E7DDD0] bg-white px-2.5 py-1 text-base font-semibold text-[#3B342E]">
                   Browse
                 </span>
                 <input
@@ -396,10 +396,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                 <div className="flex items-center gap-2 overflow-hidden">
                   <FileText className="h-4 w-4 shrink-0 text-[#62584E]" />
                   <div className="overflow-hidden">
-                    <p className="truncate text-xs font-medium text-[#24201D]">
+                    <p className="truncate text-base font-medium text-[#24201D]">
                       {receiptFile.name}
                     </p>
-                    <p className="text-[10px] text-[#6E6358]">
+                    <p className="text-base text-[#6E6358]">
                       {(receiptFile.size / 1024).toFixed(1)} KB
                     </p>
                   </div>
@@ -420,7 +420,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           {submitError && (
             <div
               id="submit-error"
-              className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600"
+              className="rounded-xl border border-red-200 bg-red-50 p-3 text-base font-medium text-red-600"
             >
               {submitError}
             </div>
@@ -429,7 +429,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           {submitSuccess && (
             <div
               id="submit-success"
-              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700"
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-base font-medium text-emerald-700"
             >
               <Check className="h-4 w-4 shrink-0 text-emerald-600" />
               <span>
@@ -443,7 +443,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             id="btn-submit-expense"
             type="submit"
             disabled={isSubmitting || (!!receiptFile && !receiptReady)}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D95D39] py-2.5 text-sm font-semibold text-white shadow-[0_2px_8px_-2px_rgba(217,93,57,0.45)] transition duration-150 hover:bg-[#C04C2B] active:scale-[0.98] disabled:bg-[#D5C9B9]"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D95D39] py-2.5 text-base font-semibold text-white shadow-[0_2px_8px_-2px_rgba(217,93,57,0.45)] transition duration-150 hover:bg-[#C04C2B] active:scale-[0.98] disabled:bg-[#D5C9B9]"
           >
             {isSubmitting ? (
               <>

@@ -89,7 +89,7 @@ export function PortfolioAccountsTab({
                       <h3 className="min-w-0 flex-1 break-words text-lg font-bold">
                         {a.name}
                       </h3>
-                      <p className="mt-1 text-xs capitalize text-[#8C8073]">
+                      <p className="mt-1 text-base capitalize text-[#8C8073]">
                         {a.kind}
                         {a.maskedRef ? ` · •••• ${a.maskedRef}` : ""}
                       </p>
@@ -99,13 +99,13 @@ export function PortfolioAccountsTab({
                   <p className="mt-3 text-2xl font-bold">
                     {latest ? money(latest.value) : "No valuation"}
                   </p>
-                  <p className="mt-1 text-xs text-[#8C8073]">
+                  <p className="mt-1 text-base text-[#8C8073]">
                     {latest
                       ? `As of ${latest.date} · ${latest.phase}`
                       : "No date recorded"}
                   </p>
                   {a.costBasis > 0 && latest && (
-                    <p className="mt-2 text-sm text-[#62584E]">
+                    <p className="mt-2 text-base text-[#62584E]">
                       Value vs recorded cost:{" "}
                       {money(latest.value - a.costBasis)}
                     </p>
@@ -182,7 +182,7 @@ export function PortfolioAccountsTab({
             Link monthly balances
           </button>
         </div>
-        <p className="mb-4 text-xs text-[#62584E]">
+        <p className="mb-4 text-base text-[#62584E]">
           Linking imports existing Monthly Budget balance rows using the phase
           you choose. Other monthly rows stay unchanged. Record the correct
           phase before importing historical balances.
@@ -196,7 +196,7 @@ export function PortfolioAccountsTab({
               className={PORTFOLIO_TABLE_CLASS}
             >
               <thead>
-                <tr className="text-left text-xs text-[#8C8073]">
+                <tr className="text-left text-base text-[#8C8073]">
                   <th>Account</th>
                   <th>Phase</th>
                   <th>Date</th>
@@ -210,7 +210,7 @@ export function PortfolioAccountsTab({
                     <td className="max-w-48 break-words py-3 pr-3">
                       {accountNameById.get(s.accountId)}
                     </td>
-                    <td className="capitalize">{s.phase}{s.supersededBy&&<span className="block text-xs text-[#8C8073]">Original observation · superseded</span>}</td>
+                    <td className="capitalize">{s.phase}{s.supersededBy&&<span className="block text-base text-[#8C8073]">Original observation · superseded</span>}</td>
                     <td>{s.date}</td>
                     <td className="text-right">{money(s.value)}</td>
                     <td>{renderAction("snapshots", s)}</td>
@@ -236,7 +236,7 @@ export function PortfolioAccountsTab({
               className={PORTFOLIO_TABLE_CLASS}
             >
               <thead>
-                <tr className="text-left text-xs text-[#8C8073]">
+                <tr className="text-left text-base text-[#8C8073]">
                   <th>Account</th>
                   <th>Opening</th>
                   <th>Closing</th>
@@ -304,7 +304,7 @@ export function PortfolioAccountsTab({
                     {accountNameById.get(f.fromId) ?? "Outside portfolio"} →{" "}
                     {accountNameById.get(f.toId) ?? "Outside portfolio"}
                   </p>
-                  <p className="mt-1 text-xs text-[#8C8073]">
+                  <p className="mt-1 text-base text-[#8C8073]">
                     {f.date} · {f.kind} · {money(f.amount)}
                     {f.budgetIncluded ? " · already in budget" : ""}
                   </p>

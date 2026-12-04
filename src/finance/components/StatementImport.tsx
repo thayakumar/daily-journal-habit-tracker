@@ -3,20 +3,19 @@ import { Dialog } from "../../workspace/Dialog";
 import {
   Field,
   inputClass,
-  parseNumberInput,
   primaryClass,
   secondaryClass,
 } from "../../workspace/ui";
 import { localDate, uid, type FinanceExpense } from "../../workspace/model";
 import {
-  parseStatement,
+  parseStatementForCycle,
   duplicateExpense,
   type ImportRow,
   type StatementExpense,
 } from "../statement-import";
 import type { FinanceCycle } from "../planning";
 import { Category } from "../types";
-import { Check, Trash2 } from "lucide-react";
+import { Check, Trash2, Upload, FileText, ArrowLeft } from "lucide-react";
 export function StatementImport({
   cycle,
   existing,
@@ -34,18 +33,18 @@ export function StatementImport({
   settings?: ReactNode;
   triggerLabel?: string;
 }) {
-  function reviewRows(value: string, selectedYear: number) {
+  function reviewRows(value: string) {
     const fallback = categoryOptions.find(c => /^(unknown|other expense)$/i.test(c)) ?? categoryOptions[0] ?? "";
-    return parseStatement(value, selectedYear).map(r => ({ ...r, category: categoryOptions.includes(r.category) ? r.category : fallback }));
+    return parseStatementForCycle(value, cycle).map(r => ({ ...r, category: categoryOptions.includes(r.category) ? r.category : fallback }));
   }
   const [open, setOpen] = useState(false),
     [text, setText] = useState(""),
     [rows, setRows] = useState<ImportRow[]>([]),
-    [year, setYear] = useState(Number(cycle.end.slice(0, 4))),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [allowDuplicates,setAllowDuplicates]=useState(false);
+  const [source,setSource]=useState<"image"|"text">("image");
   const generation = useRef(0);
   const alive = useRef(true),
     worker = useRef<{ terminate: () => Promise<unknown> } | null>(null);
@@ -74,7 +73,7 @@ export function StatementImport({
     const request = ++generation.current;
     setBusy(true);
     setError("");
-    setStatus("Loading OCR engine…");
+    setStatus("Preparing screenshot…");
     setRows([]);
     let activeWorker: { terminate: () => Promise<unknown> } | null = null;
     try {
@@ -82,7 +81,7 @@ export function StatementImport({
       const w = await createWorker("eng", 1, {
         logger: (m) => {
           if (alive.current && generation.current === request)
-            setStatus(`${m.status} ${Math.round((m.progress ?? 0) * 100)}%`);
+            setStatus(m.status === "recognizing text" ? `Reading screenshot ${Math.round((m.progress ?? 0) * 100)}%` : "Preparing screenshot…");
         },
       });
       activeWorker = w;
@@ -93,8 +92,8 @@ export function StatementImport({
       const result = await w.recognize(file);
       if (alive.current && generation.current === request) {
         setText(result.data.text);
-        setRows(reviewRows(result.data.text, year));
-        setStatus("Text extracted. Review every row before importing.");
+        setRows(reviewRows(result.data.text));
+        setStatus("");
       }
     } catch (e) {
       if (alive.current && generation.current === request)
@@ -124,7 +123,7 @@ export function StatementImport({
       today = localDate(),
       batch: StatementExpense[] = [];
     if (!chosen.length) {
-      setError("Select the debit transactions you want to import.");
+      setError("Select the transactions to import.");
       return;
     }
     for (const r of chosen) {
@@ -142,14 +141,14 @@ export function StatementImport({
         Number(r.amount) <= 0
       ) {
         setError(
-          "Every selected row needs a valid date within this cycle (up to today), description and positive amount.",
+          "Check the date, description and amount on each selected row.",
         );
         return;
       }
       if(/incoming/i.test(r.warning)){setError('This row may be income, a transfer or a refund. Unselect it and record it with the correct transaction type.');return;}
       if (!allowDuplicates && duplicateExpense(r, [...existing, ...batch])) {
         setError(
-          `Possible duplicate: ${r.item} on ${r.date}. Review it and enable “Keep genuine repeated purchases” if it is a separate transaction.`,
+          `Possible duplicate: ${r.item} on ${r.date}. Mark “These are separate purchases” if both are correct.`,
         );
         return;
       }
@@ -171,188 +170,56 @@ export function StatementImport({
     setText("");
     setStatus(`Imported ${batch.length} expenses.`);
   }
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#DFD5C6] bg-white px-5 py-3 text-base font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2]"
-          onClick={() => {
-            setOpen(true);
-            setError("");
-          }}
-        >
-          {triggerLabel}
-        </button>
-        {status && !open && (
-          <p role="status" className="w-full text-xs font-medium text-emerald-700">
-            {status}
-          </p>
-        )}
+  const keys=rows.map(r=>`${r.date}|${Math.round(Number(r.amount||0)*100)}|${r.item.trim().toLowerCase()}`);
+  const hasDuplicates=keys.some((key,i)=>existingKeys.has(key)||keys.indexOf(key)!==i);
+  const selected=rows.filter(r=>r.selected).length;
+  const dateLabel=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"});
+  return <>
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className={secondaryClass} onClick={()=>{setOpen(true);setError("");}}><Upload className="h-5 w-5" />{triggerLabel}</button>
+      {status&&!open&&<p role="status" className="text-base text-[#356651]">{status}</p>}
+    </div>
+    {open&&<Dialog wide title="Import transactions" onClose={()=>{generation.current++;void worker.current?.terminate();worker.current=null;setBusy(false);setOpen(false);}}>
+      <div className="space-y-5 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
+        <p className="text-base text-[#6E6358]">{dateLabel(cycle.start)} – {dateLabel(cycle.end)}</p>
+        {settings}
+        {!rows.length ? <>
+          <div role="tablist" aria-label="Import source" className="flex gap-2 border-b border-[#E7DDD0]">
+            {(["image","text"] as const).map(value=><button type="button" role="tab" aria-selected={source===value} key={value} onClick={()=>setSource(value)} className={`inline-flex min-h-12 items-center gap-2 border-b-2 px-4 py-2 text-base font-semibold ${source===value?"border-[#D95D39] text-[#A83E20]":"border-transparent text-[#6E6358]"}`}>{value==="image"?<Upload className="h-5 w-5" />:<FileText className="h-5 w-5" />}{value==="image"?"Screenshot":"Paste text"}</button>)}
+          </div>
+          {source==="image" ? <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#D9C9B7] bg-[#FAF7F2] p-6 text-center text-base font-semibold text-[#5C5248]">
+            <Upload className="h-8 w-8 text-[#D95D39]" />{busy?"Reading screenshot…":"Choose a screenshot"}
+            <input aria-label="Transaction screenshot" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];if(file)void scan(file);e.target.value="";}} />
+          </label> : <>
+            <Field label="Transaction text"><textarea aria-label="Transaction text" className={inputClass} rows={7} placeholder="Paste your bank transactions here…" disabled={busy} value={text} onChange={e=>setText(e.target.value)} /></Field>
+            <button type="button" className={primaryClass} disabled={busy||!text.trim()} onClick={()=>{const parsed=reviewRows(text);setRows(parsed);setError(parsed.length?"":"No transactions found. Check the pasted text.");}}>Review transactions</button>
+          </>}
+          {busy&&status&&<p role="status" className="text-base text-[#6E6358]">{status}</p>}
+        </> : <>
+          <div className="flex items-center justify-between gap-3"><p className="text-lg font-semibold">{rows.length} transactions</p><button type="button" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-[#6E6358]" onClick={()=>{setRows([]);setStatus("");}}><ArrowLeft className="h-4 w-4" />Change source</button></div>
+          <div className="space-y-4">{rows.map((r,i)=>{
+            const warning=r.warning.split(" · ").filter(part=>part!=="Check date, description and debit amount").join(" · ");
+            const duplicate=existingKeys.has(keys[i])||keys.indexOf(keys[i])!==i;
+            return <section key={r.id} className={`rounded-2xl border p-4 ${r.selected?"border-[#E1A58F] bg-[#FFF9F5]":"border-[#E7DDD0] bg-white"}`}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Date"><input aria-label={`Date · row ${i+1}`} className={inputClass} type="date" value={r.date} onChange={e=>edit(r.id,"date",e.target.value)} /></Field>
+                <Field label="Amount (RM)"><input aria-label={`Amount · row ${i+1}`} className={inputClass} inputMode="decimal" type="number" min="0.01" step="0.01" value={r.amount} onChange={e=>edit(r.id,"amount",e.target.value)} /></Field>
+                <div className="sm:col-span-2"><Field label="Description"><input aria-label={`Description · row ${i+1}`} className={inputClass} value={r.item} onChange={e=>edit(r.id,"item",e.target.value)} /></Field></div>
+                <div className="sm:col-span-2"><Field label="Category"><select aria-label={`Category · row ${i+1}`} className={inputClass} value={r.category} onChange={e=>edit(r.id,"category",e.target.value)}><option value="">Choose category</option>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></Field></div>
+                {r.category.toLowerCase()==="commitments"&&<div className="sm:col-span-2"><Field label="Commitment"><select aria-label={`Commitment · row ${i+1}`} className={inputClass} value={r.commitmentId??""} onChange={e=>edit(r.id,"commitmentId",e.target.value)}><option value="">Choose commitment</option>{commitments.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></div>}
+              </div>
+              {(warning||duplicate)&&<p className="mt-3 text-base text-amber-800">{[warning,duplicate?"Possible duplicate":""].filter(Boolean).join(" · ")}</p>}
+              <div className="mt-4 flex items-center justify-end gap-3">
+                <button type="button" role="checkbox" aria-label={`Import row ${i+1}`} aria-checked={r.selected} onClick={()=>edit(r.id,"selected",!r.selected)} className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D95D39] ${r.selected?"border-[#D95D39] bg-[#D95D39] text-white shadow-sm":"border-[#C7B8A5] bg-white text-[#8C8073] hover:border-[#D95D39]"}`}><Check className="h-7 w-7" strokeWidth={3} /></button>
+                <button type="button" aria-label={`Delete import row ${i+1}`} onClick={()=>{setRows(current=>current.filter(row=>row.id!==r.id));setError("");}} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-red-200 bg-red-50 text-red-700 hover:border-red-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600"><Trash2 className="h-6 w-6" /></button>
+              </div>
+            </section>;
+          })}</div>
+          {hasDuplicates&&<label className="flex items-center gap-3 text-base"><input className="h-6 w-6 shrink-0 accent-[#D95D39]" type="checkbox" checked={allowDuplicates} onChange={e=>setAllowDuplicates(e.target.checked)} />These are separate purchases</label>}
+        </>}
+        {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-800">{error}</p>}
+        {!!rows.length&&<div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-[#E7DDD0] bg-white py-4"><span className="text-base text-[#6E6358]">{selected} selected</span><button type="button" className={primaryClass} disabled={busy||!selected} onClick={save}>Import {selected} transactions</button></div>}
       </div>
-      {open && (
-        <Dialog
-          wide
-          title="Review screenshot transactions"
-          onClose={() => {
-            generation.current++;
-            void worker.current?.terminate();
-            worker.current = null;
-            setBusy(false);
-            setOpen(false);
-          }}
-        >
-          <div className="[&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_.text-xs]:text-base [&_.text-sm]:text-base">
-          {settings}
-          <p className="mb-4 text-sm text-[#62584E]">
-            OCR runs in your browser. The screenshot is not uploaded or stored.
-            OCR language files download on first use. Select only outgoing
-            expenses; incoming payments and transfers between your own accounts
-            should be excluded. Imported rows are labelled “Bulk screenshot
-            import”.
-          </p>
-          <p className="mb-4 rounded-xl bg-[#FBECE7] p-3 text-sm text-[#A83E20]">
-            Import into {cycle.start} → {cycle.end}. Switch salary cycle before
-            importing a different period. Review any dates without a printed
-            year, especially around New Year.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Transaction screenshot">
-              <input
-                aria-label="Transaction screenshot"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void scan(f);
-                  e.target.value = "";
-                }}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Year for dates without a year">
-              <input
-                className={inputClass}
-                type="number"
-                min={2000}
-                max={2100}
-                value={year}
-                onChange={(e) => setYear(parseNumberInput(e.target.value, year))}
-              />
-            </Field>
-          </div>
-          <Field label="Extracted text (or paste transaction text)">
-            <textarea
-              className={`${inputClass} my-3`}
-              rows={6}
-              value={text}
-              disabled={busy}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
-          <button
-            type="button"
-            className={secondaryClass}
-            disabled={busy || !text.trim()}
-            onClick={() => {
-              setRows(reviewRows(text, year));
-              setError("");
-            }}
-          >
-            Build review rows
-          </button>
-          {busy && (
-            <p role="status" className="my-3 text-sm">
-              {status}
-            </p>
-          )}
-          {!busy && text && !rows.length && (
-            <p className="my-3 text-sm text-amber-700">
-              No amounts recognised. Correct the text above and build the review
-              rows again.
-            </p>
-          )}
-          <div className="my-5 space-y-3">
-            {rows.map((r, i) => (
-              <section
-                key={r.id}
-                className="rounded-xl border border-[#EAE2D6] p-3"
-              >
-                <h3 className="mb-3 text-lg font-semibold">Transaction {i + 1}</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={`Date · row ${i + 1}`}>
-                    <input
-                      className={inputClass}
-                      type="date"
-                      value={r.date}
-                      onChange={(e) => edit(r.id, "date", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={`Amount (RM) · row ${i + 1}`}>
-                    <input
-                      className={inputClass}
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={r.amount}
-                      onChange={(e) => edit(r.id, "amount", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={`Description · row ${i + 1}`}>
-                    <input
-                      className={inputClass}
-                      value={r.item}
-                      onChange={(e) => edit(r.id, "item", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={`Category · row ${i + 1}`}>
-                    <select
-                      aria-label={`Category · row ${i + 1}`}
-                      className={inputClass}
-                      value={r.category}
-                      onChange={(e) => edit(r.id, "category", e.target.value)}
-                    >
-                      <option value="">Choose a current category</option>
-                      {categoryOptions.map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  {r.category.toLowerCase() === "commitments" && <Field label={`Commitment · row ${i + 1}`}><select aria-label={`Commitment · row ${i + 1}`} className={inputClass} value={r.commitmentId ?? ""} onChange={e => edit(r.id, "commitmentId", e.target.value)}><option value="">Choose the monthly commitment</option>{commitments.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
-                </div>
-                <p className="mt-2 text-xs text-amber-700">
-                  {r.warning}
-                  {existingKeys.has(
-                    `${r.date}|${Math.round(Number(r.amount || 0) * 100)}|${r.item.trim().toLowerCase()}`,
-                  )
-                    ? " · Possible existing duplicate"
-                    : ""}
-                </p>
-                <div className="mt-4 flex items-center justify-end gap-3">
-                  <button type="button" role="checkbox" aria-label={`Import row ${i + 1}`} aria-checked={r.selected} onClick={()=>edit(r.id,"selected",!r.selected)} className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D95D39] ${r.selected?"border-[#D95D39] bg-[#D95D39] text-white shadow-sm":"border-[#C7B8A5] bg-white text-[#8C8073] hover:border-[#D95D39] hover:text-[#D95D39]"}`}><Check className="h-7 w-7" strokeWidth={3} /></button>
-                  <button type="button" aria-label={`Delete import row ${i + 1}`} onClick={()=>{setRows(current=>current.filter(row=>row.id!==r.id));setError("");}} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-red-200 bg-red-50 text-red-700 hover:border-red-400 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-600"><Trash2 className="h-6 w-6" /></button>
-                </div>
-              </section>
-            ))}
-          </div>
-          <label className="flex items-center gap-3 text-base"><input className="h-6 w-6 shrink-0 accent-[#D95D39]" type="checkbox" checked={allowDuplicates} onChange={e=>setAllowDuplicates(e.target.checked)}/>Keep genuine repeated purchases (I reviewed possible duplicates)</label>
-            {error && (
-            <p role="alert" className="mb-3 text-sm text-[#A83E20]">
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            className={primaryClass}
-            disabled={busy || !rows.some((r) => r.selected)}
-            onClick={save}
-          >
-            Import {rows.filter((r) => r.selected).length} reviewed expenses
-          </button>
-          </div>
-        </Dialog>
-      )}
-    </>
-  );
+    </Dialog>}
+  </>;
 }

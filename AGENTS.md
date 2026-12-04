@@ -26,6 +26,8 @@ My Space is a personal offline-first PWA workspace built with **React 19 + TypeS
 4. **TypeScript strictness:** `tsconfig.app.json` runs with `"strict": true`. Run both `npm run build` and `npx tsc -p worker/tsconfig.json --noEmit` to type-check frontend and Worker.
 5. **Cloudflare Workers `fetch` binding:** Never invoke `fetch` as a method on an object (`this.fetchImpl(...)` throws `Illegal invocation` in V8). Always invoke unbound.
 6. **File size discipline:** Keep UI components and modules well below 1,000 lines by splitting tabs, dialogs, and domain logic into focused submodules.
+7. **Finance UX:** Transactions contains one inline form, history, and a visible Bulk Upload button. Keep account/category/budget administration in Finance Settings. Use readable 16px text and per-card info buttons for explanations; avoid persistent instructional banners and technical controls on normal entry forms.
+8. **Login Vault UX:** Remember device access in IndexedDB and open directly to the login list. Do not add manual lock/unlock or inactivity locking. Previously encrypted vaults may need their existing password once to connect a device; preserve those records and the encrypted, revision-checked cloud API.
 
 ## Common Commands
 ```bash

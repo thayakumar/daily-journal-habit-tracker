@@ -1,4 +1,5 @@
 import { financeRevision } from "./legacy-history";
+import { InfoButton } from "./components/InfoButton";
 import { ledgerSummary, ledgerCategoryTotals, budgetResult, occurrenceResult } from "./ledger/calculations";
 import { Metric, Notice } from "./ledger/LedgerPrimitives";
 import { useMemo, useState } from "react";
@@ -34,6 +35,12 @@ const TITLES: Record<PlanKind, string> = {
   commitment: "Fixed commitments",
   budget: "Spending budgets",
   balance: "Account balances",
+};
+const SECTION_HELP: Record<PlanKind,string> = {
+  income:"Expected income for this cycle. Record actual salary, hibah or other deposits in Transactions.",
+  commitment:"Expected bills, not payments. Record a payment in Transactions under Commitments to update the paid and outstanding amounts.",
+  budget:"Categories suggest a spending limit in the transaction form. Spent follows the limit selected on each actual payment. Choose a budget when importing if those payments use an allowance.",
+  balance:"Dated account balances, separate from monthly income and spending. Use Portfolio to manage accounts and record their values.",
 };
 
 export function MonthlyBudget({
@@ -152,7 +159,7 @@ export function MonthlyBudget({
               {cycle ? monthName(cycle.month) : "Your salary cycles"}
             </h2>
             {cycle && (
-              <p className="text-[11px] tabular-nums text-[#6E6358]">
+              <p className="text-base tabular-nums text-[#6E6358]">
                 {cycle.start} → {cycle.end}
               </p>
             )}
@@ -161,7 +168,7 @@ export function MonthlyBudget({
             {cycle && (
               <button
                 type="button"
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-3 py-1.5 text-xs font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2]"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-3 py-1.5 text-base font-semibold text-[#3B342E] shadow-xs transition-colors hover:bg-[#FAF7F2]"
                 onClick={() => openCycle(true)}
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -170,7 +177,7 @@ export function MonthlyBudget({
             )}
             <button
               type="button"
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[#D95D39] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#C04C2B]"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[#D95D39] px-3 py-1.5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#C04C2B]"
               onClick={() => openCycle()}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -222,7 +229,7 @@ export function MonthlyBudget({
         </div>
 
         <details className="rounded-xl border border-[#E7DDD0] bg-white">
-          <summary className="cursor-pointer px-3.5 py-2.5 text-xs font-semibold text-[#5C5248] hover:text-[#24201D]">
+          <summary className="cursor-pointer px-3.5 py-2.5 text-base font-semibold text-[#5C5248] hover:text-[#24201D]">
             Salary cycle settings
           </summary>
           <div className="flex flex-wrap items-end gap-3 border-t border-[#EFE8DC] p-3.5">
@@ -254,7 +261,7 @@ export function MonthlyBudget({
                 </select>
               </Field>
             </div>
-            <p className="max-w-lg text-xs leading-relaxed text-[#62584E]">
+            <p className="max-w-lg text-base leading-relaxed text-[#62584E]">
               Used for new cycles only. You can adjust each cycle’s exact dates.
               Short months use the last available day.
             </p>
@@ -264,7 +271,7 @@ export function MonthlyBudget({
         {!storageReady && (
           <p
             role="status"
-            className="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 text-xs text-amber-900"
+            className="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 text-base text-amber-900"
           >
             Monthly plans save on this device. Your connection needs an update
             to sync them to Sheets.
@@ -273,7 +280,7 @@ export function MonthlyBudget({
         {cycleNotice && (
           <p
             role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900"
+            className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-base text-amber-900"
           >
             {cycleNotice}
           </p>
@@ -310,17 +317,17 @@ export function MonthlyBudget({
                   return (
                     <>
                       <Metric
-                        title="Actual ledger income"
+                        title="Income received"
                         value={actual.incomeMinor}
                         help="Posted salary, hibah and other external credits."
                       />
                       <Metric
-                        title="Actual ledger spending"
+                        title="Money spent"
                         value={actual.spendingMinor}
                         help="Personal purchases and fees less refunds; principal and own transfers excluded."
                       />
                       <Metric
-                        title="Actual income less spending"
+                        title="Income − spending"
                         value={actual.surplusMinor}
                         help="Income minus actual spending, without subtracting planned commitments again."
                       />
@@ -390,11 +397,11 @@ export function MonthlyBudget({
                           negative ? "bg-[#FBECE7]/60" : ""
                         }`}
                       >
-                        <p className="truncate text-[11px] font-semibold text-[#6E6358] sm:text-xs">
+                        <p className="truncate text-base font-semibold text-[#6E6358] sm:text-base">
                           {label}
                         </p>
                         <p
-                          className={`mt-1 truncate font-display text-sm font-bold tabular-nums min-[375px]:text-base sm:text-xl ${
+                          className={`mt-1 truncate font-display text-base font-bold tabular-nums min-[375px]:text-base sm:text-xl ${
                             negative
                               ? "text-[#B84727]"
                               : semantic && value > 0
@@ -404,7 +411,7 @@ export function MonthlyBudget({
                         >
                           {money(value)}
                         </p>
-                        <p className="mt-0.5 hidden truncate text-[11px] text-[#6E6358] sm:block">
+                        <p className="mt-0.5 hidden truncate text-base text-[#6E6358] sm:block">
                           {hint}
                         </p>
                       </div>
@@ -440,14 +447,8 @@ export function MonthlyBudget({
                   key={kind}
                   className="min-w-0"
                   title={TITLES[kind]}
-                  subtitle={
-                    kind === "balance"
-                      ? "Enter balances for this cycle. These are snapshots, separate from your monthly surplus."
-                      : kind === "budget"
-                        ? "Categories suggest a spending limit in the transaction form. Spent follows the limit selected on each actual payment; outside-limit purchases do not use this allowance. For bulk imports, choose the statement spending limit."
-                        : kind === "commitment" ? "Expected bills, not payments. Record actual payments in Transactions → Commitments; the planned amount is never deducted twice." : undefined
-                  }
                   action={
+                    <div className="flex items-center gap-1"><InfoButton label={TITLES[kind]}>{SECTION_HELP[kind]}</InfoButton>
                     <button
                       type="button"
                       className={secondaryClass}
@@ -465,6 +466,7 @@ export function MonthlyBudget({
                         ? "Opening / closing balances"
                         : `Add ${kind}`}
                     </button>
+                    </div>
                   }
                 >
                   {!rows.some((r) => r.kind === kind) ? (
@@ -478,10 +480,10 @@ export function MonthlyBudget({
                     >
                       <table
                         aria-label={TITLES[kind]}
-                        className={`w-full text-sm ${kind === "budget" ? "min-w-[560px]" : "min-w-[270px]"}`}
+                        className={`w-full text-base ${kind === "budget" ? "min-w-[560px]" : "min-w-[270px]"}`}
                       >
                         <thead>
-                          <tr className="text-left text-xs text-[#8C8073]">
+                          <tr className="text-left text-base text-[#8C8073]">
                             <th className="pb-3">Name</th>
                             <th className="pb-3 text-right">
                               {kind === "budget" ? "Spending limit" : kind === "commitment" ? "Expected payment" : "Amount"}
@@ -515,17 +517,17 @@ export function MonthlyBudget({
                                     {kind === "commitment" && data.financeLedger && (() => {
                                       const id = `plan:${row.id}`;
                                       const paid = data.financeLedger.occurrences.some(o => o.id === id) ? occurrenceResult(data.financeLedger, id).paidMinor / 100 : 0;
-                                      return <span className="block text-xs font-normal text-[#356651]">Paid {money(paid)} · outstanding {money(Math.max(0, row.amount - paid))}</span>;
+                                      return <span className="block text-base font-normal text-[#356651]">Paid {money(paid)} · outstanding {money(Math.max(0, row.amount - paid))}</span>;
                                     })()}
                                     {kind === "balance" && (
-                                      <span className="block text-xs font-normal text-[#8C8073]">
+                                      <span className="block text-base font-normal text-[#8C8073]">
                                         {row.liquid
                                           ? "Liquid account"
                                           : "Other asset"}
                                       </span>
                                     )}
                                     {kind === "budget" && (
-                                      <span className="block text-xs font-normal text-[#8C8073]">
+                                      <span className="block text-base font-normal text-[#8C8073]">
                                         {row.categories.join(", ") ||
                                           "No categories selected"}
                                       </span>
@@ -587,7 +589,7 @@ export function MonthlyBudget({
                   {kind === "budget" && summary.unallocated > 0 && (
                     <p
                       role="status"
-                      className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
+                      className="mt-4 rounded-xl bg-amber-50 p-3 text-base text-amber-800"
                     >
                       {money(summary.unallocated)} of spending has no budget
                       group yet. It is included in total expenses and actual
@@ -597,7 +599,7 @@ export function MonthlyBudget({
                   {kind === "balance" && (
                     <div className="mt-4 grid grid-cols-2 gap-2.5">
                       <div className="rounded-xl border border-[#EFE8DC] bg-[#FAF7F2] p-3">
-                        <p className="text-[11px] font-semibold text-[#6E6358]">
+                        <p className="text-base font-semibold text-[#6E6358]">
                           Liquid accounts
                         </p>
                         <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D]">
@@ -605,7 +607,7 @@ export function MonthlyBudget({
                         </p>
                       </div>
                       <div className="rounded-xl border border-[#EFE8DC] bg-[#FAF7F2] p-3">
-                        <p className="text-[11px] font-semibold text-[#6E6358]">
+                        <p className="text-base font-semibold text-[#6E6358]">
                           Total assets · before debts
                         </p>
                         <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D]">
@@ -645,10 +647,10 @@ export function MonthlyBudget({
                 >
                   <table
                     aria-label="Cycle expenses"
-                    className="w-full min-w-[450px] text-sm"
+                    className="w-full min-w-[450px] text-base"
                   >
                     <thead>
-                      <tr className="text-left text-xs text-[#8C8073]">
+                      <tr className="text-left text-base text-[#8C8073]">
                         <th className="pb-3">Date</th>
                         <th>Item</th>
                         <th>Category</th>

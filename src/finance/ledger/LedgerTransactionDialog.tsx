@@ -298,7 +298,7 @@ export function LedgerTransactionDialog({
       }}
       wide
     >
-      <form id={inline ? "expense-entry-form" : undefined} onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form id={inline ? "expense-entry-form" : undefined} onSubmit={(e) => void submit(e)} className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">          <SelectField
             label="Transaction type"
@@ -330,7 +330,7 @@ export function LedgerTransactionDialog({
             </div>
           </Field>
 </div>
-          <div className="grid min-w-0 grid-cols-2 gap-3 sm:col-span-2">          <MoneyField
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:col-span-2">          <MoneyField
             label="Transaction amount (RM)"
             value={amount}
             onChange={setAmount}
@@ -372,7 +372,7 @@ export function LedgerTransactionDialog({
             />
           )}
           {categoryRelevant && !splits.length && (
-            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-2 block text-base font-semibold text-[#5C5248]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">{categories.map(c=>{const Icon=categoryIcon(c.name);return <button type="button" key={c.id} aria-pressed={draft.categoryId===c.id} onClick={()=>{setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""});}} className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${draft.categoryId===c.id?"border-[#D95D39] bg-[#FBECE7] font-semibold text-[#A83E20] shadow-xs":"border-[#E7DDD0] bg-[#FAF7F2]/70 text-[#5C5248] hover:border-[#D6C8B6] hover:bg-[#F3EDE3]"}`}><Icon className="h-5 w-5 shrink-0" /><span className="break-words">{c.name}</span></button>;})}</div></div> :
+            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-2 block text-base font-semibold text-[#5C5248]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">{categories.map(c=>{const Icon=categoryIcon(c.name);return <button type="button" key={c.id} aria-pressed={draft.categoryId===c.id} onClick={()=>{setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""});}} className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-base transition-colors ${draft.categoryId===c.id?"border-[#D95D39] bg-[#FBECE7] font-semibold text-[#A83E20] shadow-xs":"border-[#E7DDD0] bg-[#FAF7F2]/70 text-[#5C5248] hover:border-[#D6C8B6] hover:bg-[#F3EDE3]"}`}><Icon className="h-5 w-5 shrink-0" /><span className="break-words">{c.name}</span></button>;})}</div></div> :
             <SelectField
               label={
                 draft.kind === "income"
@@ -488,13 +488,13 @@ export function LedgerTransactionDialog({
             date. It does not increase salary or other income.
           </Notice>
         )}
-        <details className="rounded-xl border border-[#E7DDD0] p-3">
-          <summary className="cursor-pointer text-sm font-semibold text-[#5C5248]">
+        {(!inline || splits.length > 0 || payments.length > 0 || initial?.balanceMode === "already_in_opening") && <details className="rounded-xl border border-[#E7DDD0] p-3">
+          <summary className="cursor-pointer text-base font-semibold text-[#5C5248]">
             Category / payment splits and historical recording
           </summary>
           {["expense", "income", "shared_expense"].includes(draft.kind) && (
             <div className="mt-3 space-y-3">
-              <p className="text-xs text-[#6E6358]">
+              <p className="text-base text-[#6E6358]">
                 Category splits must equal the personal expense share or income
                 amount. A split budget remains independent of the paying bank.
               </p>
@@ -575,7 +575,7 @@ export function LedgerTransactionDialog({
           )}
           {["expense", "shared_expense"].includes(draft.kind) && (
             <div className="mt-4 space-y-3">
-              <p className="text-xs text-[#6E6358]">
+              <p className="text-base text-[#6E6358]">
                 Payment splits must add up to the full amount paid, including
                 the part others owe.
               </p>
@@ -633,7 +633,7 @@ export function LedgerTransactionDialog({
               </button>
             </div>
           )}
-          <label className="mt-4 flex gap-2 text-sm text-[#5C5248]">
+          <label className="mt-4 flex gap-2 text-base text-[#5C5248]">
             <input
               type="checkbox"
               checked={draft.balanceMode === "already_in_opening"}
@@ -649,7 +649,7 @@ export function LedgerTransactionDialog({
             This historical event is already reflected in the opening balance.
             Include it in reports without posting its balance effect again.
           </label>
-        </details>
+        </details>}
         {(!inline || initial || draft.kind === "adjustment") && <Field
           label={
             draft.kind === "adjustment"
@@ -667,7 +667,7 @@ export function LedgerTransactionDialog({
             onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
           />
         </Field>}
-        <div className={inline ? "text-base" : "rounded-xl border border-[#E7DDD0] p-3 text-sm"}>
+        <div className={inline ? "text-base" : "rounded-xl border border-[#E7DDD0] p-3 text-base"}>
           {draft.receiptUrl && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 break-all text-[#6E6358]">
@@ -700,7 +700,7 @@ export function LedgerTransactionDialog({
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           {file && (
-            <p className="mt-2 break-all text-xs text-[#6E6358]">
+            <p className="mt-2 break-all text-base text-[#6E6358]">
               Selected: {file.name}. The previous link remains in correction
               history.
             </p>

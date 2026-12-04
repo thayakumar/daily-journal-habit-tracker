@@ -116,7 +116,7 @@ export function CategoryDonutChart({
               return (
                 <li
                   key={c.name}
-                  className="min-w-0 space-y-1 text-xs sm:text-sm"
+                  className="min-w-0 space-y-1 text-base sm:text-base"
                 >
                   <div className="flex items-center gap-2">
                     <span
@@ -129,7 +129,7 @@ export function CategoryDonutChart({
                     <span className="font-semibold tabular-nums text-[#24201D]">
                       {money(c.amount)}
                     </span>
-                    <span className="w-10 text-right text-[11px] tabular-nums text-[#6E6358]">
+                    <span className="w-10 text-right text-base tabular-nums text-[#6E6358]">
                       {c.amount < 0 ? "Refund" : `${pct.toFixed(0)}%`}
                     </span>
                   </div>

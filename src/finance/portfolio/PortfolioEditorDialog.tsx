@@ -49,7 +49,7 @@ export function PortfolioEditorDialog({
       onClose={onClose}
     >
       <form
-        className="space-y-4"
+        className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base"
         onSubmit={(e) => {
           e.preventDefault();
           onSave();
@@ -95,14 +95,14 @@ export function PortfolioEditorDialog({
               />
             )}{" "}
             {f.hint && (
-              <p className="mt-1 text-xs font-normal leading-relaxed text-[#8C8073]">
+              <p className="mt-1 text-base font-normal leading-relaxed text-[#8C8073]">
                 {f.hint}
               </p>
             )}
           </Field>
         ))}
         {isGoldSnapshot && (
-          <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold">
+          <p className="rounded-xl bg-amber-50 p-3 text-base font-semibold">
             Recorded value:{" "}
             {money(
               String(editor.draft.units??"").trim()!=="" && Number.isFinite(goldUnits) &&
@@ -119,7 +119,7 @@ export function PortfolioEditorDialog({
         {error && (
           <p
             role="alert"
-            className="rounded-xl bg-[#FBECE7] p-3 text-sm text-[#A83E20]"
+            className="rounded-xl bg-[#FBECE7] p-3 text-base text-[#A83E20]"
           >
             {error}
           </p>

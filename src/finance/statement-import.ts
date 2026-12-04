@@ -10,6 +10,17 @@ export interface ImportRow {
   commitmentId?: string;
 }
 export type StatementExpense = FinanceExpense & { commitmentId?: string };
+export function parseStatementForCycle(text: string, cycle: {start:string;end:string}): ImportRow[] {
+  const first=parseStatement(text,Number(cycle.start.slice(0,4)));
+  if(cycle.start.slice(0,4)===cycle.end.slice(0,4))return first;
+  const last=parseStatement(text,Number(cycle.end.slice(0,4)));
+  return first.map((row,i)=>{
+    const alternative=last[i]?.date;
+    if((!row.date||row.date<cycle.start||row.date>cycle.end)&&alternative&&alternative>=cycle.start&&alternative<=cycle.end)
+      return {...row,date:alternative,warning:row.warning.replace(/^Date missing · /,"")};
+    return row;
+  });
+}
 export function statementDate(value: string, year: number): string {
   let y: number, m: number, d: number;
   const iso = value.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);

@@ -81,7 +81,7 @@ export function LegacyFinanceHistory({
       <summary className="cursor-pointer font-semibold">
         Finance correction history
       </summary>
-      <p className="my-2 text-sm">
+      <p className="my-2 text-base">
         Edits and deletions retain their previous values.
         Restore checks for newer changes before applying an older version.
       </p>
@@ -91,7 +91,7 @@ export function LegacyFinanceHistory({
           <summary>
             {h.at} · {h.section} · {h.entityId}
           </summary>
-          <pre className="overflow-auto text-xs">
+          <pre className="overflow-auto text-base">
             {JSON.stringify({ before: h.before, after: h.after }, null, 2)}
           </pre>
           <button className={secondaryClass} onClick={() => undo(h)}>

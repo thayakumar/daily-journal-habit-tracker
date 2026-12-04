@@ -102,17 +102,17 @@ export function LegacyImport({
         {busy ? "Reading source Sheet…" : "Preview Sheet migration"}
       </button>
       {!ready && !compact && (
-        <p className="mt-2 text-sm text-amber-700">
+        <p className="mt-2 text-base text-amber-700">
           Deploy the updated Apps Script to enable the migration preview.
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[#A83E20]">
+        <p role="alert" className="mt-3 text-base text-[#A83E20]">
           {error}
         </p>
       )}
       {message && (
-        <p role="status" className="mt-3 text-sm text-emerald-700">
+        <p role="status" className="mt-3 text-base text-emerald-700">
           {message}
         </p>
       )}
@@ -124,7 +124,7 @@ export function LegacyImport({
       title="Review budget Sheet migration"
       onClose={closeDialog}
     >
-      <p className="mb-4 text-sm text-[#62584E]">
+      <p className="mb-4 text-base text-[#62584E]">
         The original Sheet is read only. Existing app records stay in place.
         Duplicate source rows are skipped. Since Savings Breakdown was
         updated at different times, enter the actual balance date for each
@@ -156,13 +156,13 @@ export function LegacyImport({
                     />
                     {m.name}
                   </label>
-                  <p className="my-2 text-sm text-[#62584E]">
+                  <p className="my-2 text-base text-[#62584E]">
                     {m.income.length} income · {m.commitments.length}{" "}
                     commitments · {m.budgets.length} budgets ·{" "}
                     {m.expenses.length} dated expenses · {m.undated} undated
                     expenses excluded · {m.balances.length} balances
                   </p>
-                  <label className="my-3 flex min-h-11 items-center gap-2 text-sm">
+                  <label className="my-3 flex min-h-11 items-center gap-2 text-base">
                     <input
                       type="checkbox"
                       checked={c.includeCommitments !== false}
@@ -181,15 +181,15 @@ export function LegacyImport({
                   {m.expenses.some((e) =>
                     /^(Loan|Subscription|Mom)$/i.test(e.category),
                   ) && (
-                    <p className="my-2 text-sm text-amber-700">
+                    <p className="my-2 text-base text-amber-700">
                       Some rows contain loan, family or subscription payments. Planned commitments are retained separately. Review them in Transactions → Plans and match actual payments; actual ledger totals do not subtract plans again.
                     </p>
                   )}
                   <details className="my-3">
-                    <summary className="cursor-pointer text-sm font-semibold">
+                    <summary className="cursor-pointer text-base font-semibold">
                       Review transaction dates ({m.expenses.length})
                     </summary>
-                    <p className="my-2 text-xs text-[#62584E]">
+                    <p className="my-2 text-base text-[#62584E]">
                       Dates are preserved from the source. Correct any source
                       errors; blank or future dates are excluded. Dates outside
                       the cycle appear under their actual date’s cycle.
@@ -223,10 +223,10 @@ export function LegacyImport({
                     ))}
                   </details>
                   <details className="my-3">
-                    <summary className="cursor-pointer text-sm font-semibold">
+                    <summary className="cursor-pointer text-base font-semibold">
                       Review income, commitments and budgets
                     </summary>
-                    <p className="my-2 text-xs text-[#62584E]">
+                    <p className="my-2 text-base text-[#62584E]">
                       Existing matching app rows are retained, including Salary
                       / Wages aliases. Confirm amounts before importing.
                     </p>
@@ -238,11 +238,11 @@ export function LegacyImport({
                       ] as const
                     ).map(([label, entries]) => (
                       <div key={label} className="my-3">
-                        <h4 className="text-sm font-semibold">{label}</h4>
+                        <h4 className="text-base font-semibold">{label}</h4>
                         {entries.map((r, i) => (
                           <p
                             key={`${r.name}:${r.amount}:${i}`}
-                            className="break-words text-sm text-[#62584E]"
+                            className="break-words text-base text-[#62584E]"
                           >
                             {r.name} · RM {r.amount.toFixed(2)}
                           </p>
@@ -278,7 +278,7 @@ export function LegacyImport({
             })}
           </div>
           <h3 className="my-4 font-semibold">Map balance accounts</h3>
-          <p className="mb-3 text-sm text-[#62584E]">
+          <p className="mb-3 text-base text-[#62584E]">
             Choose the correct type and whether funds are available as cash.
             Instalments in commitments are not imported as outstanding debt.
             “NET” totals are recalculated rather than imported as assets.
@@ -288,7 +288,7 @@ export function LegacyImport({
               key={a.name}
               className="mb-3 grid gap-3 rounded-xl bg-[#FAF7F2] p-3 sm:grid-cols-3"
             >
-              <strong className="self-center text-sm">{a.name}</strong>
+              <strong className="self-center text-base">{a.name}</strong>
               <Field label={`Destination · ${a.name}`}>
                 <select
                   className={inputClass}
@@ -342,7 +342,7 @@ export function LegacyImport({
                       ))}
                     </select>
                   </Field>
-                  <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+                  <label className="mt-2 flex min-h-11 items-center gap-2 text-base">
                     <input
                       type="checkbox"
                       checked={a.liquid}
@@ -363,7 +363,7 @@ export function LegacyImport({
             </div>
           ))}
           {preview && (
-            <div className="my-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+            <div className="my-4 rounded-xl bg-emerald-50 p-4 text-base text-emerald-800">
               Will add {preview.report.cycles} cycles, {preview.report.rows}{" "}
               planning rows, {preview.report.expenses} expenses,{" "}
               {preview.report.accounts} accounts and {preview.report.snapshots}{" "}
@@ -376,12 +376,12 @@ export function LegacyImport({
             </div>
           )}
           {error && (
-            <p role="alert" className="my-3 text-sm text-[#A83E20]">
+            <p role="alert" className="my-3 text-base text-[#A83E20]">
               {error}
             </p>
           )}
           {previewError && (
-            <p role="alert" className="my-3 text-sm text-[#A83E20]">
+            <p role="alert" className="my-3 text-base text-[#A83E20]">
               {previewError}
             </p>
           )}

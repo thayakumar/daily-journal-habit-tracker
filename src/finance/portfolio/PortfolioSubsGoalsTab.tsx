@@ -55,10 +55,10 @@ export function PortfolioSubscriptionsTab({
               <p className="mt-2 text-xl font-bold">
                 {money(s.amount)} / {s.frequency}
               </p>
-              <p className="mt-2 text-sm text-[#62584E]">
+              <p className="mt-2 text-base text-[#62584E]">
                 {s.active ? "Active" : "Inactive"} · next renewal {s.nextDue}
               </p>
-              <p className="mt-1 text-sm text-[#62584E]">
+              <p className="mt-1 text-base text-[#62584E]">
                 Monthly equivalent {money(subscriptionMonthly(s))}
               </p>
               {s.manageUrl && (
@@ -178,7 +178,7 @@ export function PortfolioGoalsTab({
                     value={Math.min(progress.progress, g.target)}
                     max={g.target}
                   />
-                  <p className="mt-3 text-sm">
+                  <p className="mt-3 text-base">
                     Deadline {g.deadline} ·{" "}
                     {progress.overdue
                       ? "Overdue"
@@ -186,14 +186,14 @@ export function PortfolioGoalsTab({
                         ? "On track"
                         : "Needs more saving"}
                   </p>
-                  <p className="mt-2 text-sm text-[#62584E]">
+                  <p className="mt-2 text-base text-[#62584E]">
                     Monthly amount needed:{" "}
                     {progress.required === null
                       ? "Deadline passed"
                       : money(progress.required)}
                     . Planned: {money(g.monthlyContribution)}.
                   </p>
-                  <p className="mt-1 text-sm text-[#62584E]">
+                  <p className="mt-1 text-base text-[#62584E]">
                     Projected completion:{" "}
                     {progress.completion || "Add a monthly contribution"}.
                   </p>
@@ -220,7 +220,7 @@ export function PortfolioGoalsTab({
         {overAllocated && (
           <p
             role="status"
-            className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
+            className="mb-4 rounded-xl bg-amber-50 p-3 text-base text-amber-800"
           >
             Some account allocations exceed their latest value. Rebalance
             allocations; the same money is not counted twice.
@@ -235,7 +235,7 @@ export function PortfolioGoalsTab({
                 key={a.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EFE8DC] p-3"
               >
-                <p className="break-words text-sm">
+                <p className="break-words text-base">
                   {accountNameById.get(a.accountId)} →{" "}
                   {goalNameById.get(a.goalId)} · {money(a.amount)}
                 </p>

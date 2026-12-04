@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { CreditCard, Gem, Landmark, TrendingUp, Wallet } from "lucide-react";
+import { InfoButton } from "../components/InfoButton";
 import { Card, Empty } from "../../workspace/ui";
 import { money, type FinanceCycle, type summarizeCycle } from "../planning";
 import {
@@ -90,6 +91,7 @@ export function PortfolioOverviewTab({
     } as Record<string, { text: string; items: string[] }>;
   }, [p, totals]);
 
+  const detail = (label:string) => <><p>{kpiInfo[label].text}</p>{kpiInfo[label].items.length ? <ul className="space-y-2 border-t border-[#E7DDD0] pt-3">{kpiInfo[label].items.map(item=><li key={item}>{item}</li>)}</ul> : <p>No values recorded yet.</p>}</>;
   const assetShare =
     totals.assets + totals.debt > 0
       ? Math.round((totals.assets / (totals.assets + totals.debt)) * 100)
@@ -107,29 +109,17 @@ export function PortfolioOverviewTab({
           }`}
         >
           <p
-            className={`flex items-center justify-between gap-2 text-xs font-semibold ${
+            className={`flex items-center justify-between gap-2 text-base font-semibold ${
               totals.netWorth < 0 ? "text-[#9A381D]" : "text-white/85"
             }`}
           >
             Recorded net worth
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                totals.netWorth < 0 ? "bg-white/60" : "bg-white/15"
-              }`}
-            >
-              <Landmark className="h-3.5 w-3.5" />
-            </span>
+            <InfoButton label="Recorded net worth" inverse={totals.netWorth>=0}>{detail("Recorded net worth")}</InfoButton>
           </p>
           <p className="mt-2 break-words font-display text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
             {money(totals.netWorth)}
           </p>
-          <p
-            className={`mt-1.5 text-[11px] leading-snug ${
-              totals.netWorth < 0 ? "text-[#9A381D]/85" : "text-white/80"
-            }`}
-          >
-            {kpiInfo["Recorded net worth"].text}
-          </p>
+
           <div className="mt-3.5 space-y-1.5">
             <div
               className={`h-1.5 w-full overflow-hidden rounded-full ${
@@ -144,7 +134,7 @@ export function PortfolioOverviewTab({
               />
             </div>
             <div
-              className={`flex flex-wrap justify-between gap-2 text-[11px] font-semibold tabular-nums ${
+              className={`flex flex-wrap justify-between gap-2 text-base font-semibold tabular-nums ${
                 totals.netWorth < 0 ? "text-[#9A381D]" : "text-white/90"
               }`}
             >
@@ -154,7 +144,7 @@ export function PortfolioOverviewTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:col-span-7">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
           {(
             [
               {
@@ -188,17 +178,14 @@ export function PortfolioOverviewTab({
               key={label}
               className="clay-card min-w-0 rounded-2xl p-3.5 sm:p-4"
             >
-              <p className="flex items-center justify-between gap-1.5 text-[11px] font-semibold text-[#6E6358] sm:text-xs">
-                {label}
-                <Icon className="h-3.5 w-3.5 shrink-0 text-[#8C8073]" />
+              <p className="flex items-center justify-between gap-1.5 text-base font-semibold text-[#6E6358] sm:text-base">
+                <span className="flex min-w-0 items-center gap-2"><Icon className="h-5 w-5 shrink-0" /><span className="min-w-0 break-words">{label}</span></span>
+                <InfoButton label={label}>{detail(label)}</InfoButton>
               </p>
               <p
-                className={`mt-1.5 break-words font-display text-lg font-bold tabular-nums sm:text-2xl ${valueClass}`}
+                className={`mt-1.5 break-words font-display text-2xl font-bold tabular-nums sm:text-3xl ${valueClass}`}
               >
                 {money(value)}
-              </p>
-              <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#5C5248]">
-                {kpiInfo[label].text}
               </p>
             </div>
           ))}
@@ -206,7 +193,7 @@ export function PortfolioOverviewTab({
       </div>
 
       {/* Row 2 — Asset Class Breakdown Strip */}
-      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-3 sm:gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-3">
         {(
           [
             ["Bank balances", totals.bank, Landmark],
@@ -218,28 +205,23 @@ export function PortfolioOverviewTab({
             key={label}
             className="min-w-0 rounded-2xl border border-[#E7DDD0] bg-[#FAF7F2] p-3.5 sm:p-4"
           >
-            <p className="flex items-center justify-between gap-1.5 text-[11px] font-semibold text-[#5C5248] sm:text-xs">
-              {label}
-              <Icon className="h-3.5 w-3.5 shrink-0 text-[#6E6358]" />
+            <p className="flex items-center justify-between gap-1.5 text-base font-semibold text-[#5C5248] sm:text-base">
+              <span className="flex min-w-0 items-center gap-2"><Icon className="h-5 w-5 shrink-0" /><span className="min-w-0 break-words">{label}</span></span>
+              <InfoButton label={label}>{detail(label)}</InfoButton>
             </p>
-            <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D] sm:text-xl">
+            <p className="mt-1 break-words font-display text-2xl font-bold tabular-nums text-[#24201D]">
               {money(value)}
-            </p>
-            <p className="mt-1 line-clamp-2 text-[10px] leading-snug text-[#5C5248] sm:text-[11px]">
-              {kpiInfo[label].text}
             </p>
           </div>
         ))}
       </div>
 
-      <p className="text-[11px] leading-relaxed text-[#6E6358]">
-        Older snapshots, purchase costs and monthly income are not added again.
-      </p>
+
 
       {(!p.accounts.length || totals.missing > 0) && (
         <p
           role="status"
-          className="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+          className="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 text-base text-amber-900"
         >
           {!p.accounts.length
             ? "Add accounts and their balances for a complete net-worth picture."
@@ -268,16 +250,16 @@ export function PortfolioOverviewTab({
                   className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#24201D]">
+                    <p className="truncate text-base font-semibold text-[#24201D]">
                       {account.name}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#6E6358]">
+                    <p className="mt-0.5 text-base text-[#6E6358]">
                       {snapshot
                         ? `As of ${snapshot.date} · ${snapshot.phase}`
                         : "Update in Accounts"}
                     </p>
                   </div>
-                  <p className="shrink-0 font-display text-sm font-bold tabular-nums text-[#24201D] sm:text-base">
+                  <p className="shrink-0 font-display text-base font-bold tabular-nums text-[#24201D] sm:text-base">
                     {snapshot ? money(snapshot.value) : "No valuation"}
                   </p>
                 </div>
@@ -310,7 +292,7 @@ export function PortfolioOverviewTab({
                     key={String(label)}
                     className="rounded-xl border border-[#EFE8DC] bg-[#FAF7F2] p-3"
                   >
-                    <p className="text-[11px] font-semibold text-[#6E6358]">
+                    <p className="text-base font-semibold text-[#6E6358]">
                       {label}
                     </p>
                     <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D] sm:text-lg">
@@ -322,14 +304,14 @@ export function PortfolioOverviewTab({
                 ))}
               </div>
               {!recon.complete ? (
-                <p className="mt-3 text-xs text-amber-800">
+                <p className="mt-3 text-base text-amber-800">
                   Record opening and closing asset and loan balances to complete
                   this comparison.
                   {recon.missing.length > 0 &&
                     ` Missing: ${recon.missing.join(", ")}.`}
                 </p>
               ) : (
-                <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                <div className="mt-3 grid gap-2 text-base sm:grid-cols-2">
                   <p>
                     Investment / gold result:{" "}
                     <strong className="tabular-nums">
@@ -362,7 +344,7 @@ export function PortfolioOverviewTab({
                   </p>
                 </div>
               )}
-              <p className="mt-3 text-[11px] leading-relaxed text-[#6E6358]">
+              <p className="mt-3 text-base leading-relaxed text-[#6E6358]">
                 Transfers between your accounts do not create wealth. Investment
                 results adjust for recorded contributions and withdrawals. An
                 unexplained difference can include missing entries, new
@@ -376,34 +358,7 @@ export function PortfolioOverviewTab({
         </Card>
       </div>
 
-      <details className="clay-card rounded-2xl">
-        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-[#473F38] sm:text-sm">
-          Calculation breakdown by account &amp; loan
-        </summary>
-        <div className="grid gap-3 border-t border-[#EFE8DC] p-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Object.entries(kpiInfo).map(([label, info]) => (
-            <div key={label} className="min-w-0 rounded-xl bg-[#FAF7F2] p-3">
-              <p className="text-xs font-semibold text-[#24201D]">{label}</p>
-              <p className="mt-1 text-xs leading-relaxed text-[#62584E]">
-                {info.text}
-              </p>
-              {info.items.length ? (
-                <ul className="mt-2 space-y-1 border-t border-[#EAE2D6] pt-2 text-xs text-[#473F38]">
-                  {info.items.map((item) => (
-                    <li key={`${label}:${item}`} className="break-words">
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs text-[#6E6358]">
-                  No matching records yet.
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      </details>
+
     </div>
   );
 }

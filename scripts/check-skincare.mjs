@@ -324,20 +324,11 @@ try {
     "Outstanding debt",
     "Monthly obligations",
   ]) {
-    const heading = page.getByText(label, { exact: true }).first();
-    await heading.waitFor();
-    const card = heading.locator("..");
-    assert.ok(
-      (await card.locator("p").count()) >= 3,
-      label + " explanation missing",
-    );
+    await page.getByRole("button",{name:`About ${label}`,exact:true}).click();
+    const info=page.getByRole("dialog");await info.waitFor();
+    assert.ok((await info.innerText()).length>30,label+" explanation missing");
+    await info.getByRole("button",{name:"Close dialog",exact:true}).click();
   }
-  await page
-    .getByText(
-      "Older snapshots, purchase costs and monthly income are not added again.",
-      { exact: false },
-    )
-    .waitFor();
   for (const width of sizes) {
     await page.setViewportSize({ width, height: 900 });
     await fit("Portfolio info " + width);
