@@ -387,7 +387,7 @@ try {
           horizontalOverflow: false,
         });
         await page
-          .getByRole("tab", { name: "Expense Tracker", exact: true })
+          .getByRole("tab", { name: "Legacy expenses", exact: true })
           .click();
       }
       if (width === 390 && ["habits", "fitness", "meals"].includes(id))

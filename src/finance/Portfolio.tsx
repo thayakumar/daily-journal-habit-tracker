@@ -1,3 +1,6 @@
+import { ledgerSummary } from "./ledger/calculations";
+import { financeRevision } from "./legacy-history";
+import { synchronizePortfolioPlan } from "./sync-portfolio-plan";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Delete, primaryClass, type Update } from "../workspace/ui";
@@ -12,8 +15,6 @@ import {
   portfolioCycleError,
   portfolioTotals,
   roundMoney,
-  syncPortfolioBalances,
-  syncPortfolioCommitments,
   type FinancePortfolio,
   type Phase,
 } from "./portfolio-model";
@@ -75,14 +76,24 @@ export function Portfolio({
   const [importPhase, setImportPhase] = useState<Phase>("current");
 
   const totals = useMemo(() => portfolioTotals(p), [p]);
-  const summary = useMemo(
-    () => (cycle ? summarizeCycle(plan, expenses, cycle) : null),
-    [plan, expenses, cycle],
-  );
+  const summary = useMemo(() => {
+    if (!cycle) return null;
+    const result = summarizeCycle(plan, expenses, cycle);
+    if (!data.financeLedger) return result;
+    const actual = ledgerSummary(data.financeLedger, cycle.start, cycle.end);
+    return {
+      ...result,
+      income: actual.incomeMinor / 100,
+      spent: actual.spendingMinor / 100,
+      surplus: actual.surplusMinor / 100,
+    };
+  }, [plan, expenses, cycle, data.financeLedger]);
   const recon = useMemo(
     () =>
-      cycle && summary ? cycleReconciliation(p, cycle, summary.surplus) : null,
-    [p, cycle, summary],
+      cycle && summary
+        ? cycleReconciliation(p, cycle, summary.surplus, !!data.financeLedger)
+        : null,
+    [p, cycle, summary, data.financeLedger],
   );
   const sortedSnapshots = useMemo(
     () => [...p.snapshots].sort((a, b) => b.date.localeCompare(a.date)),
@@ -101,7 +112,11 @@ export function Portfolio({
     setError("");
     setEditor({
       entity,
-      draft: { ...defaultPortfolioDraft(entity, p, today), ...existing, ...seed },
+      draft: {
+        ...defaultPortfolioDraft(entity, p, today),
+        ...existing,
+        ...seed,
+      },
     });
   }
 
@@ -138,19 +153,19 @@ export function Portfolio({
       today,
     );
     if (message) throw new Error(message);
+    const revision = financeRevision("portfolio", "portfolio", p, next);
     update((s) => {
       const basePlan = s.financePlanning ?? emptyPlanning();
-      let synced = basePlan.cycles.reduce(
-        (planning, c) => syncPortfolioBalances(planning, next, c.id),
+      const synced = synchronizePortfolioPlan(
         basePlan,
-      );
-      synced = synced.cycles.reduce(
-        (planning, c) => syncPortfolioCommitments(planning, next, c, today),
-        synced,
+        s.financePortfolio ?? emptyPortfolio(),
+        next,
+        today,
       );
       return {
         ...s,
         financePortfolio: next,
+        financeLegacyHistory: [...(s.financeLegacyHistory ?? []), revision],
         financePlanning: synced,
       };
     });
@@ -160,7 +175,56 @@ export function Portfolio({
     if (!editor) return;
     const { entity } = editor;
     const d = { ...editor.draft };
+    if (
+      (editor.entity === "snapshots" || editor.entity === "debtSnapshots") &&
+      String(d.id ?? "").startsWith("ledger:")
+    ) {
+      setError(
+        "This balance is derived from Transactions. Correct its underlying transaction or add a reviewed ledger adjustment.",
+      );
+      return;
+    }
     const originalId = String(d.id ?? "");
+    if (originalId.startsWith("ledger:credit:")) {
+      setError(
+        "This is the credit balance owed by your card provider, calculated from card transactions. Correct the card transaction instead.",
+      );
+      return;
+    }
+    if (entity === "loans") {
+      const original = p.loans.find((l) => l.id === originalId);
+      if (
+        original &&
+        p.debtSnapshots.some((s) => s.loanId === originalId) &&
+        (Number(d.balance) !== original.balance || d.asOf !== original.asOf)
+      ) {
+        setError(
+          "This loan already has dated balance history. Record a loan balance or use Transactions to record repayment; changing the opening baseline would not change its latest recorded debt.",
+        );
+        return;
+      }
+    }
+
+    if (
+      entity === "snapshots" &&
+      data.financeLedger?.accounts.some(
+        (a) => a.portfolioAccountId === d.accountId,
+      )
+    ) {
+      setError(
+        "This account balance comes from Transactions. Record a statement checkpoint or reviewed adjustment there.",
+      );
+      return;
+    }
+    if (
+      entity === "debtSnapshots" &&
+      data.financeLedger?.accounts.some((a) => a.loanId === d.loanId)
+    ) {
+      setError(
+        "This debt balance comes from Transactions. Record repayments or a reviewed adjustment there.",
+      );
+      return;
+    }
     for (const key of NUM_KEYS) if (key in d) d[key] = Number(d[key]);
     if (
       (entity === "snapshots" || entity === "debtSnapshots") &&
@@ -175,7 +239,12 @@ export function Portfolio({
     }
     if (entity === "snapshots") {
       const a = p.accounts.find((a) => a.id === d.accountId);
-      if (a?.kind === "gold" && Number(d.units) > 0 && Number(d.price) > 0)
+      if (
+        a?.kind === "gold" &&
+        String(editor.draft.units ?? "").trim() !== "" &&
+        Number(d.units) >= 0 &&
+        Number(d.price) >= 0
+      )
         d.value = roundMoney(Number(d.units) * Number(d.price));
       d.updatedAt = new Date().toISOString();
       const old = p.snapshots.find(
@@ -185,6 +254,20 @@ export function Portfolio({
           s.phase === d.phase &&
           (d.phase !== "current" || s.date === d.date),
       );
+      if (old && originalId && old.id !== originalId) {
+        setError(
+          "This destination already has a record. Edit that record directly instead of replacing two records.",
+        );
+        return;
+      }
+      if (
+        old &&
+        !originalId &&
+        !confirm(
+          "This slot already has a record. Replace its value? Export a backup first to retain the previous value.",
+        )
+      )
+        return;
       if (old) d.id = old.id;
     }
     if (entity === "debtSnapshots") {
@@ -196,20 +279,46 @@ export function Portfolio({
           s.phase === d.phase &&
           (d.phase !== "current" || s.date === d.date),
       );
+      if (old && originalId && old.id !== originalId) {
+        setError(
+          "This destination already has a record. Edit that record directly instead of replacing two records.",
+        );
+        return;
+      }
+      if (
+        old &&
+        !originalId &&
+        !confirm(
+          "This slot already has a record. Replace its value? Export a backup first to retain the previous value.",
+        )
+      )
+        return;
       if (old) d.id = old.id;
     }
     if (entity === "allocations") {
       const old = p.allocations.find(
         (a) => a.goalId === d.goalId && a.accountId === d.accountId,
       );
+      if (old && originalId && old.id !== originalId) {
+        setError(
+          "This destination already has a record. Edit that record directly instead of replacing two records.",
+        );
+        return;
+      }
+      if (
+        old &&
+        !originalId &&
+        !confirm(
+          "This slot already has a record. Replace its value? Export a backup first to retain the previous value.",
+        )
+      )
+        return;
       if (old) d.id = old.id;
       const available = latestSnapshot(p, String(d.accountId))?.value ?? 0;
       const assigned = p.allocations
         .filter(
           (a) =>
-            a.accountId === d.accountId &&
-            a.id !== d.id &&
-            a.id !== originalId,
+            a.accountId === d.accountId && a.id !== d.id && a.id !== originalId,
         )
         .reduce((sum, a) => sum + a.amount, 0);
       if (Number(d.amount) + assigned > available + 0.001) {
@@ -236,6 +345,19 @@ export function Portfolio({
   }
 
   function remove(entity: PortfolioEntity, id: string) {
+    if (
+      id.startsWith("ledger:") ||
+      data.financeLedger?.accounts.some(
+        (a) =>
+          (entity === "accounts" && a.portfolioAccountId === id) ||
+          (entity === "loans" && a.loanId === id),
+      )
+    ) {
+      setNotice(
+        "This record is linked to Transactions. Correct or close the ledger account instead of deleting its financial history.",
+      );
+      return;
+    }
     if (!confirm(`Delete this ${ENTITY_NAMES[entity]}?`)) return;
     const next = {
       ...p,
@@ -404,11 +526,7 @@ export function Portfolio({
   );
 
   const renderAdd = (entity: PortfolioEntity) => (
-    <button
-      type="button"
-      className={primaryClass}
-      onClick={() => open(entity)}
-    >
+    <button type="button" className={primaryClass} onClick={() => open(entity)}>
       <Plus className="h-4 w-4" />
       Add {ENTITY_NAMES[entity]}
     </button>
@@ -462,6 +580,11 @@ export function Portfolio({
           to sync the new tables.
         </p>
       )}
+      <p className="text-xs text-[#6E6358]">
+        For records on the same date, the most recently edited value takes
+        precedence. Accounts linked to Transactions use their ledger balance;
+        correct those through Transactions.
+      </p>
       {notice && (
         <p
           role="status"

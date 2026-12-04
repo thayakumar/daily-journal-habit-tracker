@@ -38,6 +38,7 @@ export interface SheetData {
     vocabulary?: boolean;
     finance?: boolean;
     financePlanning?: boolean;
+    financeLedger?: boolean;
     financePortfolio?: boolean;
     portfolioTimeline?: boolean;
     vehicles?: boolean;
@@ -331,17 +332,20 @@ export async function pollRevisions(): Promise<{
 }
 
 export async function importFromSheets(): Promise<{
+  backupId: string;
   imported: { habits: number; entries: number; hasWorkspace: boolean };
   workspaceRevision: string;
   journalRevision: string;
 }> {
   const url = getScriptUrl();
   if (!url) throw new Error("API URL not configured");
+  const current=await fetchAllData();
   const response = await fetch(url, {
     method: "POST",
-    body: JSON.stringify({ action: "importFromSheets" }),
+    body: JSON.stringify({ action: "importFromSheets",workspaceRevision:current.workspaceRevision??"",journalRevision:current.journalRevision??"" }),
   });
   const data = (await response.json()) as {
+    backupId?: string;
     success?: boolean;
     error?: string;
     imported?: { habits: number; entries: number; hasWorkspace: boolean };
@@ -352,9 +356,22 @@ export async function importFromSheets(): Promise<{
     throw new Error(data.error || "Could not import from Google Sheets");
   }
   return {
+    backupId: data.backupId??"",
     imported: data.imported,
     workspaceRevision: String(data.workspaceRevision || ""),
     journalRevision: String(data.journalRevision || ""),
   };
 }
 
+
+export async function fetchImportBackup(id:string):Promise<unknown>{
+ const url=new URL(getScriptUrl());url.searchParams.set("action","importBackup");url.searchParams.set("id",id);
+ const response=await fetch(url);const body=await response.json();if(!response.ok||!body.success)throw Error(body.error??"Could not read backup.");return body.backup;
+}
+
+export async function exportFinanceMedia():Promise<unknown[]>{
+ const url=new URL(getScriptUrl());url.searchParams.set('action','financeMediaBackup');const response=await fetch(url);const result=await response.json();if(!response.ok||!result.success||!Array.isArray(result.financeMedia))throw Error(result.error??'Could not export receipt media.');return result.financeMedia;
+}
+export async function restoreFinanceMedia(financeMedia:unknown[]):Promise<void>{
+ const response=await fetch(getScriptUrl(),{method:'POST',body:JSON.stringify({action:'restoreFinanceMedia',financeMedia})});const result=await response.json();if(!response.ok||!result.success)throw Error(result.error??'Could not restore receipt media.');
+}

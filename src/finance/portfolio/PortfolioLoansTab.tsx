@@ -152,7 +152,7 @@ export function PortfolioLoansTab({
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EFE8DC] p-3"
               >
                 <p className="break-words text-sm">
-                  {loanNameById.get(s.loanId)} · {s.phase} · {s.date} ·{" "}
+                  {loanNameById.get(s.loanId)} · {s.phase} {s.supersededBy?"(original observation · superseded)":""} · {s.date} ·{" "}
                   {money(s.balance)}
                 </p>
                 {renderAction("debtSnapshots", s)}

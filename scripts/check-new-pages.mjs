@@ -240,7 +240,7 @@ try {
   await settle();
   assert.equal(backend.get().workspace.financePortfolio.accounts.length, 2);
   assert.equal(backend.get().workspace.financeExpenses.length, 1);
-  await page.getByRole("tab", { name: "Expense Tracker", exact: true }).click();
+  await page.getByRole("tab", { name: "Legacy expenses", exact: true }).click();
   await page
     .getByRole("button", {
       name: "Import screenshot / pasted text",

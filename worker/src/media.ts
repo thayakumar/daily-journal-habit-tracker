@@ -114,6 +114,7 @@ export async function offloadMediaById(
         env,
         {
           action: "uploadFinanceReceipt",
+          uploadId: id,
           fileBase64: String(row.base64),
           fileName: String(row.name),
           fileMimeType: String(row.mime_type),
@@ -388,12 +389,13 @@ export async function handleUploadFinanceReceipt(
     );
   }
 
-  const stagingId = crypto.randomUUID().replace(/-/g, "");
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([fileMimeType,fileName,fileBase64])));
+  const stagingId=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
   const createdAt = new Date().toISOString();
 
   await db.execute(
     `INSERT INTO media_staging (id, kind, name, mime_type, base64, status, created_at)
-     VALUES (?, 'receipt', ?, ?, ?, 'pending', ?)`,
+     VALUES (?, 'receipt', ?, ?, ?, 'pending', ?) ON CONFLICT(id) DO NOTHING`,
     [stagingId, fileName, fileMimeType, fileBase64, createdAt],
   );
 

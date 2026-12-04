@@ -31,6 +31,7 @@ export function StatementImport({
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [allowDuplicates,setAllowDuplicates]=useState(false);
   const generation = useRef(0);
   const alive = useRef(true),
     worker = useRef<{ terminate: () => Promise<unknown> } | null>(null);
@@ -129,9 +130,10 @@ export function StatementImport({
         );
         return;
       }
-      if (duplicateExpense(r, [...existing, ...batch])) {
+      if(/incoming/i.test(r.warning)){setError('This row may be income, a transfer or a refund. Unselect it and record it with the correct transaction type.');return;}
+      if (!allowDuplicates && duplicateExpense(r, [...existing, ...batch])) {
         setError(
-          `Possible duplicate: ${r.item} on ${r.date}. Unselect it or correct the details.`,
+          `Possible duplicate: ${r.item} on ${r.date}. Review it and enable “Keep genuine repeated purchases” if it is a separate transaction.`,
         );
         return;
       }
@@ -146,7 +148,7 @@ export function StatementImport({
         createdAt: new Date().toISOString(),
       });
     }
-    onSave(batch);
+    try{onSave(batch);}catch(e){setError(e instanceof Error?e.message:'Could not import these transactions.');return;}
     setOpen(false);
     setRows([]);
     setText("");
@@ -318,7 +320,8 @@ export function StatementImport({
               </section>
             ))}
           </div>
-          {error && (
+          <label className="flex gap-2 text-sm"><input type="checkbox" checked={allowDuplicates} onChange={e=>setAllowDuplicates(e.target.checked)}/>Keep genuine repeated purchases (I reviewed possible duplicates)</label>
+            {error && (
             <p role="alert" className="mb-3 text-sm text-[#A83E20]">
               {error}
             </p>

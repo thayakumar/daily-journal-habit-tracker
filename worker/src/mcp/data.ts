@@ -1,3 +1,15 @@
+import { financeRevision } from "../../../src/finance/legacy-history.ts";
+import { synchronizePortfolioPlan } from "../../../src/finance/sync-portfolio-plan.ts";
+import { emptyLedger } from "../../../src/finance/ledger/model.ts";
+import {
+  applyLedgerAction,
+  type LedgerAction,
+} from "../../../src/finance/ledger/actions.ts";
+import { withLedger } from "../../../src/finance/ledger/workspace.ts";
+import {
+  ledgerSummary,
+  ledgerCategoryTotals,
+} from "../../../src/finance/ledger/calculations.ts";
 import { z } from "zod";
 import {
   createWorkspace,
@@ -108,7 +120,9 @@ export function rowsOf(
   return (value ?? []) as Record<string, unknown>[];
 }
 export const readSchema = z.strictObject({
-  view: z.enum(["summary", "collection", "settings"]).default("summary"),
+  view: z
+    .enum(["summary", "collection", "settings", "finance_ledger"])
+    .default("summary"),
   collection: z.enum(collectionNames).optional(),
   id: z.string().optional(),
   query: z.string().max(200).optional(),
@@ -123,6 +137,18 @@ export function readView(s: Snapshot, input: ReadInput) {
     workspaceRevision: s.workspaceRevision,
     journalRevision: s.journalRevision,
   };
+  if (input.view === "finance_ledger") {
+    const ledger = s.workspace.financeLedger ?? emptyLedger();
+    return {
+      ...revisions,
+      ledger,
+      summary: ledgerSummary(
+        ledger,
+        input.from ?? "0000-01-01",
+        input.to ?? malaysiaDate(),
+      ),
+    };
+  }
   if (input.view === "settings")
     return {
       ...revisions,
@@ -177,13 +203,35 @@ export function readView(s: Snapshot, input: ReadInput) {
     currentCycle: cycle
       ? {
           ...cycle,
-          summary: summarizeCycle(
-            planning,
-            s.workspace.financeExpenses ?? [],
-            cycle,
-          ),
+          summary: (() => {
+            const legacy = summarizeCycle(
+              planning,
+              s.workspace.financeExpenses ?? [],
+              cycle,
+            );
+            const ledger = s.workspace.financeLedger;
+            if (!ledger) return legacy;
+            const actual = ledgerSummary(ledger, cycle.start, cycle.end);
+            return {
+              ...legacy,
+              income: actual.incomeMinor / 100,
+              spent: actual.spendingMinor / 100,
+              surplus: actual.surplusMinor / 100,
+              categories: ledgerCategoryTotals(ledger, cycle.start, cycle.end),
+              source: "transaction_ledger",
+              legacyForecast: legacy,
+              note: "Income/spending/surplus/categories use the ledger. Budget rows and legacy transaction list are historical planning data. Read finance_ledger for account postings and actual budget allocations.",
+            };
+          })(),
         }
       : null,
+    financeLedgerSummary: s.workspace.financeLedger
+      ? ledgerSummary(
+          s.workspace.financeLedger,
+          cycle?.start ?? "0000-01-01",
+          cycle?.end ?? today,
+        )
+      : undefined,
     fitness: computeFitnessOverview(s.workspace, today, "30d"),
   };
 }
@@ -384,6 +432,47 @@ export async function act(db: TursoClient, a: Action) {
     const original = structuredClone(s.workspace);
     const affected = new Set<string>();
     for (const change of a.changes) {
+      const ledger = s.workspace.financeLedger;
+      if (ledger) {
+        const linkedAccount = ledger.accounts.find(
+          (a) => a.portfolioAccountId === change.id,
+        );
+        const linkedLoan = ledger.accounts.find((a) => a.loanId === change.id);
+        const valuation = s.workspace.financePortfolio?.snapshots.find(
+          (v) => v.id === change.id,
+        );
+        const debtValuation = s.workspace.financePortfolio?.debtSnapshots.find(
+          (v) => v.id === change.id,
+        );
+        const accountId = change.values?.accountId ?? valuation?.accountId;
+        const loanId = change.values?.loanId ?? debtValuation?.loanId;
+        if (
+          (change.id.startsWith("ledger:") &&
+            ["valuations", "debt_valuations"].includes(change.collection)) ||
+          (change.collection === "valuations" &&
+            ledger.accounts.some((a) => a.portfolioAccountId === accountId)) ||
+          (change.collection === "debt_valuations" &&
+            ledger.accounts.some((a) => a.loanId === loanId)) ||
+          (change.collection === "accounts" &&
+            linkedAccount &&
+            (change.operation === "delete" ||
+              ["name", "kind", "trackingFrom", "closedOn"].some((k) =>
+                Object.hasOwn(change.values ?? {}, k),
+              ))) ||
+          (change.collection === "loans" &&
+            linkedLoan &&
+            (change.operation === "delete" ||
+              ["name", "balance", "asOf"].some((k) =>
+                Object.hasOwn(change.values ?? {}, k),
+              ))) ||
+          (change.collection === "expenses" &&
+            ledger.transactions.some((t) => t.legacyId === change.id))
+        )
+          throw new ActionError(
+            "DEPENDENCY",
+            "This financial record is maintained by the transaction ledger. Use finance_ledger to edit, reverse, close or adjust it.",
+          );
+      }
       if (change.collection === "routine_checks") {
         const before = s.workspace.recurringChecks?.find(
           (c) => c.id === change.id,
@@ -401,6 +490,70 @@ export async function act(db: TursoClient, a: Action) {
       }
     }
     reconcileRoutineHistory(original, s.workspace, affected);
+    s.workspace.financePlanning = synchronizePortfolioPlan(
+      s.workspace.financePlanning ?? emptyPlanning(),
+      original.financePortfolio ?? emptyPortfolio(),
+      s.workspace.financePortfolio ?? emptyPortfolio(),
+      malaysiaDate(),
+    );
+    for (const change of a.changes) {
+      if (
+        change.collection === "budget_rows" &&
+        change.id.startsWith("portfolio:")
+      ) {
+        const p = s.workspace.financePlanning;
+        p.commitmentOverrides = [
+          ...new Set([...(p.commitmentOverrides ?? []), change.id]),
+        ];
+      }
+    }
+    const history = (s.workspace.financeLegacyHistory ??= []);
+    if (
+      JSON.stringify(original.financePortfolio) !==
+      JSON.stringify(s.workspace.financePortfolio)
+    )
+      history.push(
+        financeRevision(
+          "portfolio",
+          "portfolio",
+          original.financePortfolio,
+          s.workspace.financePortfolio,
+        ),
+      );
+    if (
+      JSON.stringify(original.financePlanning) !==
+      JSON.stringify(s.workspace.financePlanning)
+    )
+      history.push(
+        financeRevision(
+          "planning",
+          "planning",
+          original.financePlanning,
+          s.workspace.financePlanning,
+        ),
+      );
+    for (const change of a.changes.filter((c) => c.collection === "expenses")) {
+      const before = original.financeExpenses?.find((e) => e.id === change.id),
+        after = s.workspace.financeExpenses?.find((e) => e.id === change.id);
+      if (JSON.stringify(before) !== JSON.stringify(after))
+        history.push(financeRevision("expense", change.id, before, after));
+    }
+  } else if (a.operation === "finance_ledger") {
+    try {
+      s.workspace = withLedger(
+        s.workspace,
+        applyLedgerAction(
+          s.workspace.financeLedger ?? emptyLedger(),
+          a.action as LedgerAction,
+          malaysiaDate(),
+        ),
+      );
+    } catch (e) {
+      throw new ActionError(
+        "INVALID_INPUT",
+        e instanceof Error ? e.message : "Invalid finance action.",
+      );
+    }
   } else if (a.operation === "habit_check") {
     if (a.date > malaysiaDate())
       throw new ActionError(

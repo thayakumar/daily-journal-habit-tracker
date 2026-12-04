@@ -105,10 +105,10 @@ export function PortfolioEditorDialog({
           <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold">
             Recorded value:{" "}
             {money(
-              Number.isFinite(goldUnits) &&
-                goldUnits > 0 &&
+              String(editor.draft.units??"").trim()!=="" && Number.isFinite(goldUnits) &&
+                goldUnits >= 0 &&
                 Number.isFinite(goldPrice) &&
-                goldPrice > 0
+                goldPrice >= 0
                 ? goldUnits * goldPrice
                 : Number.isFinite(goldValue)
                   ? goldValue

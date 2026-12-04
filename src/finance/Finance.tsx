@@ -1,3 +1,8 @@
+import { type ComponentProps } from "react";
+import { diagnoseWorkspace, downloadJson } from "../workspace/model";
+import { financeRevision, legacyExpenseImportKey } from "./legacy-history";
+import { parseMoneyMinor } from "./ledger/model";
+import { LedgerWorkspace } from "./ledger/LedgerWorkspace";
 import { StatementImport } from "./components/StatementImport";
 import { Portfolio } from "./Portfolio";
 import { useState } from "react";
@@ -17,7 +22,7 @@ import { ExpenseHistory } from "./components/ExpenseHistory";
 import { isConfigured } from "../lib/sheets-api";
 import { uid, localDate, type Workspace } from "../workspace/model";
 
-export default function Finance({
+function FinanceRoom({
   data,
   update,
   receiptReady,
@@ -36,9 +41,9 @@ export default function Finance({
   portfolioReady?: boolean;
   migrationReady?: boolean;
 }) {
-  const [view, setView] = useState<"expenses" | "monthly" | "portfolio">(
-    "expenses",
-  );
+  const [view, setView] = useState<
+    "transactions" | "expenses" | "monthly" | "portfolio"
+  >("expenses");
   const [portfolioSection, setPortfolioSection] = useState("overview");
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [lastSaved, setLastSaved] = useState<{
@@ -126,42 +131,52 @@ export default function Finance({
         <div
           role="tablist"
           aria-label="Finance modules"
-          className="grid grid-cols-3 sm:inline-flex sm:gap-1"
+          className="grid grid-cols-2 sm:inline-flex sm:gap-1"
         >
-          {(["expenses", "monthly", "portfolio"] as const).map((tab) => {
-            const active = view === tab;
-            return (
-              <button
-                type="button"
-                key={tab}
-                role="tab"
-                aria-selected={active}
-                aria-controls={`finance-${tab}`}
-                id={`tab-${tab}`}
-                className={`relative flex min-h-11 items-center justify-center whitespace-nowrap px-1.5 py-2.5 text-xs font-semibold transition-colors min-[375px]:text-[13px] sm:px-5 sm:text-sm ${
-                  active
-                    ? "text-[#D95D39]"
-                    : "text-[#6E6358] hover:text-[#24201D]"
-                }`}
-                onClick={() => {
-                  if (tab === "portfolio") setPortfolioSection("overview");
-                  setView(tab);
-                }}
-              >
-                {tab === "expenses"
-                  ? "Expense Tracker"
-                  : tab === "monthly"
-                    ? "Monthly Budget"
-                    : "Portfolio"}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[#D95D39]"
-                  />
-                )}
-              </button>
-            );
-          })}
+          {(["transactions", "expenses", "monthly", "portfolio"] as const).map(
+            (tab) => {
+              const active = view === tab;
+              return (
+                <button
+                  type="button"
+                  key={tab}
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`finance-${tab}`}
+                  id={`tab-${tab}`}
+                  className={`relative flex min-h-11 items-center justify-center whitespace-nowrap px-1.5 py-2.5 text-xs font-semibold transition-colors min-[375px]:text-[13px] sm:px-5 sm:text-sm ${
+                    active
+                      ? "text-[#D95D39]"
+                      : "text-[#6E6358] hover:text-[#24201D]"
+                  }`}
+                  onClick={() => {
+                    if (
+                      tab === "monthly" &&
+                      cycle &&
+                      !plan.cycles.some((c) => c.id === cycle.id)
+                    )
+                      update(withCycle);
+                    if (tab === "portfolio") setPortfolioSection("overview");
+                    setView(tab);
+                  }}
+                >
+                  {tab === "transactions"
+                    ? "Transactions"
+                    : tab === "expenses"
+                      ? "Legacy expenses"
+                      : tab === "monthly"
+                        ? "Monthly Budget"
+                        : "Portfolio"}
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[#D95D39]"
+                    />
+                  )}
+                </button>
+              );
+            },
+          )}
         </div>
       </div>
 
@@ -254,6 +269,14 @@ export default function Finance({
             }}
           />
         </div>
+      ) : view === "transactions" ? (
+        <LedgerWorkspace
+          data={data}
+          update={update}
+          receiptReady={receiptReady}
+          start={cycle?.start}
+          end={cycle?.end}
+        />
       ) : (
         <div
           role="tabpanel"
@@ -261,6 +284,21 @@ export default function Finance({
           aria-labelledby="tab-expenses"
           className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]"
         >
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm xl:col-span-2">
+            <p>
+              These are legacy expense-only records. They do not update ledger
+              account balances or actual ledger totals. Use Transactions for new
+              income, spending, transfers and commitment payments; review
+              historical records there before including them in the ledger.
+            </p>
+            <button
+              type="button"
+              className="mt-2 font-semibold underline"
+              onClick={() => setView("transactions")}
+            >
+              Open Transactions
+            </button>
+          </div>
           <div className="min-w-0 space-y-5">
             {cycle ? (
               <ExpenseForm
@@ -330,12 +368,33 @@ export default function Finance({
           <ExpenseHistory
             key={`${selectedId}:${lastSaved?.id ?? "initial"}`}
             expenses={expenses}
-            maxDate={cycle && cycle.end > today ? cycle.end : today}
+            maxDate={today}
             onSync={onSync}
             lastSaved={lastSaved}
             onDelete={(id) => {
+              if (
+                data.financeLedger?.transactions.some((t) => t.legacyId === id)
+              ) {
+                setView("transactions");
+                return;
+              }
+              const before = data.financeExpenses?.find((e) => e.id === id);
+              const ignoredId = before ? legacyExpenseImportKey(before) : null;
+              const revision = financeRevision("expense", id, before, null);
               update((s) => ({
                 ...s,
+                financeLegacyHistory: [
+                  ...(s.financeLegacyHistory ?? []),
+                  revision,
+                ],
+                financeIgnoredImports: ignoredId
+                  ? [
+                      ...new Set([
+                        ...(s.financeIgnoredImports ?? []),
+                        ignoredId,
+                      ]),
+                    ]
+                  : s.financeIgnoredImports,
                 financeExpenses: (s.financeExpenses ?? []).filter(
                   (e) => e.id !== id,
                 ),
@@ -343,14 +402,18 @@ export default function Finance({
               setLastSaved(null);
             }}
             onEdit={(edited) => {
+              if (
+                data.financeLedger?.transactions.some(
+                  (t) => t.legacyId === edited.id,
+                )
+              )
+                throw Error(
+                  "This legacy expense has been reviewed into Transactions. Edit or reverse it there to keep balances and history consistent.",
+                );
               const target = currentFinanceCycle(plan, edited.date);
-              const maxAllowed =
-                cycle && cycle.end > today ? cycle.end : today;
-              const ceiling =
-                target && target.end > maxAllowed ? target.end : maxAllowed;
               if (
                 !validDate(edited.date) ||
-                edited.date > ceiling ||
+                edited.date > today ||
                 !edited.item.trim() ||
                 !Number.isFinite(edited.amount) ||
                 edited.amount <= 0
@@ -366,11 +429,30 @@ export default function Finance({
                 throw new Error(
                   "Set up a salary cycle covering this date in Monthly Budget, then try again.",
                 );
+              const before = data.financeExpenses?.find(
+                (e) => e.id === edited.id,
+              );
+              const revision = financeRevision(
+                "expense",
+                edited.id ?? "",
+                before,
+                {
+                  ...before,
+                  date: edited.date,
+                  item: edited.item.trim(),
+                  amount: parseMoneyMinor(edited.amount) / 100,
+                  category: edited.category,
+                },
+              );
               update((s) => {
                 const p = s.financePlanning ?? emptyPlanning();
                 const existing = p.cycles.some((c) => c.id === target.id);
                 return {
                   ...s,
+                  financeLegacyHistory: [
+                    ...(s.financeLegacyHistory ?? []),
+                    revision,
+                  ],
                   financePlanning: existing
                     ? p
                     : {
@@ -384,7 +466,7 @@ export default function Finance({
                           ...e,
                           date: edited.date,
                           item: edited.item.trim(),
-                          amount: edited.amount,
+                          amount: parseMoneyMinor(edited.amount) / 100,
                           category: edited.category,
                         }
                       : e,
@@ -403,4 +485,35 @@ export default function Finance({
       )}
     </div>
   );
+}
+
+export default function Finance(props: ComponentProps<typeof FinanceRoom>) {
+  const issues = diagnoseWorkspace(props.data).filter((key) =>
+    key.startsWith("finance"),
+  );
+  if (issues.length)
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-amber-300 bg-amber-50 p-5 space-y-3"
+      >
+        <h2 className="font-bold">Finance records need review</h2>
+        <p>
+          Some saved finance records are invalid ({issues.join(", ")}). The
+          original records are preserved and synchronization is paused. No
+          balances have been reset to zero.
+        </p>
+        <button
+          className={inputClass}
+          onClick={() => downloadJson(props.data, "finance-recovery.json")}
+        >
+          Download original data for recovery
+        </button>
+        <p>
+          Restore a known valid backup in Settings, or load a validated cloud
+          copy.
+        </p>
+      </div>
+    );
+  return <FinanceRoom {...props} />;
 }

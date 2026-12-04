@@ -673,6 +673,7 @@ test("finance defaults to today's cycle and inserts a new expense immediately ev
     });
   }
   await render(React.createElement(Harness));
+  await act(async()=>renderer.root.findByProps({id:"tab-expenses"}).props.onClick());
   assert.equal(
     renderer.root.findByProps({ "aria-label": "Salary cycle" }).props.value,
     "current",
@@ -753,6 +754,7 @@ test("the first expense creates the current salary cycle instead of an unfiltere
     });
   }
   await render(React.createElement(Harness));
+  await act(async()=>renderer.root.findByProps({id:"tab-expenses"}).props.onClick());
   assert.match(
     renderer.root.findByProps({ "aria-label": "Salary cycle" }).props.value,
     /^auto-/,

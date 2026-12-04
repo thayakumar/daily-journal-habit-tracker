@@ -106,6 +106,7 @@ export function getPortfolioFields(
         type: "date",
         hint: "New accounts are excluded from earlier cycles unless you add historical balances.",
       },
+      { key:"closedOn",label:"Closed on (optional; final zero balance required)",type:"date",optional:true,hint:"Keep history and stop requesting balances for cycles after closure."},
       { key: "kind", label: "Account type", options: KINDS },
       { key: "liquid", label: "Available as liquid funds", type: "checkbox" },
       {
@@ -241,7 +242,7 @@ export function getPortfolioFields(
       basicName,
       {
         key: "balance",
-        label: "Outstanding principal (RM)",
+        label: "Opening baseline principal (RM)",
         type: "number",
         min: 0,
         step: "0.01",
@@ -278,7 +279,7 @@ export function getPortfolioFields(
         step: "0.01",
       },
       { key: "startDate", label: "Loan start date", type: "date" },
-      { key: "asOf", label: "Balance as of", type: "date" },
+      { key: "asOf", label: "Opening baseline as of", type: "date" },
       { key: "nextDue", label: "Next payment due", type: "date" },
       {
         key: "planName",

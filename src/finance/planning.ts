@@ -16,6 +16,7 @@ export interface FinancePlanRow {
   liquid: boolean;
 }
 export interface FinancePlanning {
+  commitmentOverrides?: string[];
   defaultStartDay: number;
   cycles: FinanceCycle[];
   rows: FinancePlanRow[];
@@ -188,6 +189,7 @@ export function isFinancePlanning(value: unknown): value is FinancePlanning {
     new Set(p.rows.map((r) => r?.id)).size !== p.rows.length
   )
     return false;
+  if(p.commitmentOverrides!==undefined&&(!Array.isArray(p.commitmentOverrides)||p.commitmentOverrides.some(id=>typeof id!=="string")))return false;
   const validRows = p.rows.every(
     (r) =>
       r &&

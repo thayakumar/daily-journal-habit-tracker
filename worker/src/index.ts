@@ -1,3 +1,4 @@
+import {exportFinanceMedia,restoreFinanceMedia} from "./finance-media-backup.ts";
 import { handleVaultRequest } from "./vault.ts";
 import { handleMcpRequest } from "./mcp/server.ts";
 import { TursoClient } from "./turso.ts";
@@ -18,6 +19,7 @@ import {
   offloadMediaById,
 } from "./media.ts";
 import {
+  handleImportBackup,
   handleGetAll,
   handleImportFromSheets,
   handleLegacyJournalWrite,
@@ -102,6 +104,8 @@ async function handleGet(
   if (action === "previewBudgetImport") {
     return handlePreviewBudgetImport(env, origin, fetchImpl);
   }
+  if (action === "financeMediaBackup") return exportFinanceMedia(db,origin);
+  if (action === "importBackup") return handleImportBackup(url.searchParams.get("id")??"",db,origin);
   if (action === "receipt") return handleGetReceipt(url, db);
 
   return jsonResponse(
@@ -132,6 +136,7 @@ async function handlePost(
   }
 
   const action = String(payload.action || "");
+  if (action === "restoreFinanceMedia")return restoreFinanceMedia(payload,db,origin);
   if (action === "saveWorkspace")
     return handleSaveWorkspace(payload, db, origin);
   if (action === "saveJournal") return handleSaveJournal(payload, db, origin);
@@ -164,7 +169,7 @@ async function handlePost(
     return jsonResponse({ success: true, ...stats }, origin);
   }
   if (action === "importFromSheets") {
-    return handleImportFromSheets(db, env, origin, fetchImpl);
+    return handleImportFromSheets(payload, db, env, origin, fetchImpl);
   }
 
   return jsonResponse(

@@ -182,10 +182,7 @@ export function LegacyImport({
                     /^(Loan|Subscription|Mom)$/i.test(e.category),
                   ) && (
                     <p className="my-2 text-sm text-amber-700">
-                      Some transaction rows already contain loan, family or
-                      subscription payments. Fixed commitments are excluded by
-                      default for this month to avoid subtracting those payments
-                      twice. Review before enabling both.
+                      Some rows contain loan, family or subscription payments. Planned commitments are retained separately. Review them in Transactions → Plans and match actual payments; actual ledger totals do not subtract plans again.
                     </p>
                   )}
                   <details className="my-3">
@@ -375,7 +372,7 @@ export function LegacyImport({
               {preview.report.undatedBalances} balances without dates. Also
               exclude {preview.report.excludedDates} transaction rows with
               blank/future dates and {preview.report.skippedCommitments}{" "}
-              commitments to prevent double counting.
+              commitments you explicitly chose to omit.
             </div>
           )}
           {error && (

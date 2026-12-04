@@ -1236,15 +1236,22 @@ function doPost(e) {
       if (!filename) throw new Error("Receipt filename is required");
       var bytes = Utilities.base64Decode(payload.fileBase64);
       if (bytes.length > 10485760) throw new Error("Receipt exceeds 10 MB");
+      var uploadId = stringValue(payload.uploadId);
+      if (uploadId && !/^[A-Za-z0-9_-]{1,128}$/.test(uploadId)) throw new Error("Invalid receipt upload ID");
+      var properties = PropertiesService.getScriptProperties();
+      var savedReceipt = uploadId ? properties.getProperty("receipt-upload:" + uploadId) : "";
+      if (savedReceipt) return JSON.parse(savedReceipt);
       var folder = DriveApp.getFolderById(FINANCE_RECEIPTS_FOLDER_ID);
       var file = folder.createFile(
         Utilities.newBlob(bytes, payload.fileMimeType, filename),
       );
-      return {
+      var receiptResult = {
         success: true,
         receiptName: file.getName(),
         receiptUrl: file.getUrl(),
       };
+      if (uploadId) properties.setProperty("receipt-upload:" + uploadId, JSON.stringify(receiptResult));
+      return receiptResult;
     }
     if (action === "saveWorkspace") {
       if (payload.baseRevision !== plannerRevision(ss))

@@ -324,7 +324,7 @@ test("source preview only reads the configured Sheet and serializes date cells",
   assert.equal(result.tabs.length, 1);
   assert.equal(result.tabs[0].values[1][2], "2026-11-01");
 });
-test("migration skips future source dates, supports corrected dates and avoids duplicate commitment payments", () => {
+test("migration skips future source dates, supports corrected dates and retains plans despite an existing payment", () => {
   const m = parseLegacyTab({ ...tab, values: structuredClone(tab.values) });
   m.expenses.push({
     ...m.expenses[0],
@@ -335,10 +335,11 @@ test("migration skips future source dates, supports corrected dates and avoids d
   });
   const w = createWorkspace(),
     choices = defaultLegacyChoices([m], w);
-  assert.equal(choices[0].includeCommitments, false);
+  assert.equal(choices[0].includeCommitments, true);
   let result = migrateLegacy(w, [m], choices, [], today);
   assert.equal(result.report.excludedDates, 1);
-  assert.equal(result.report.skippedCommitments, 1);
+  assert.equal(result.report.skippedCommitments, 0);
+  assert.equal(result.workspace.financePlanning.rows.filter(r=>r.kind==='commitment').length,m.commitments.length);
   choices[0].expenseDates = { 50: "2026-11-12" };
   result = migrateLegacy(w, [m], choices, [], today);
   assert.equal(result.report.excludedDates, 0);

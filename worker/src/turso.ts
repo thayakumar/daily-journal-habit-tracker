@@ -32,7 +32,8 @@ interface HranaResultItem {
 
 function encodeArg(arg: SqlArg): HranaValue {
   if (arg === null || arg === undefined) return { type: "null" };
-  if (typeof arg === "boolean") return { type: "integer", value: arg ? "1" : "0" };
+  if (typeof arg === "boolean")
+    return { type: "integer", value: arg ? "1" : "0" };
   if (typeof arg === "number") {
     if (!Number.isFinite(arg)) return { type: "null" };
     return Number.isInteger(arg)
@@ -133,6 +134,80 @@ export class TursoClient {
     }
 
     return output;
+  }
+
+  /** One Hrana batch on one connection. Failed steps roll back every prior write. */
+  async transaction(statements: SqlStatement[]): Promise<SqlResult[]> {
+    const steps: Record<string, unknown>[] = [
+      { stmt: { sql: "BEGIN IMMEDIATE", args: [] } },
+    ];
+    for (const statement of statements)
+      steps.push({
+        condition: { type: "ok", step: steps.length - 1 },
+        stmt: {
+          sql: statement.sql,
+          args: (statement.args ?? []).map(encodeArg),
+        },
+      });
+    const commitIndex = steps.length;
+    steps.push({
+      condition: { type: "ok", step: commitIndex - 1 },
+      stmt: { sql: "COMMIT", args: [] },
+    });
+    steps.push({
+      condition: { type: "not", cond: { type: "ok", step: commitIndex } },
+      stmt: { sql: "ROLLBACK", args: [] },
+    });
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (this.authToken) headers.Authorization = `Bearer ${this.authToken}`;
+    const doFetch = this.fetchImpl;
+    const response = await doFetch(this.pipelineUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        requests: [{ type: "batch", batch: { steps } }, { type: "close" }],
+      }),
+    });
+    if (!response.ok)
+      throw new Error(`Turso transaction HTTP ${response.status}`);
+    const body = (await response.json()) as {
+      results?: Array<{
+        type: string;
+        error?: { message?: string };
+        response?: {
+          result?: {
+            step_results?: Array<{
+              cols: Array<{ name: string }>;
+              rows: HranaValue[][];
+              affected_row_count?: number;
+            } | null>;
+            step_errors?: Array<{ message?: string } | null>;
+          };
+        };
+      }>;
+    };
+    const item = body.results?.[0];
+    const raw = item?.response?.result;
+    const failure = raw?.step_errors?.find(Boolean);
+    if (item?.type !== "ok" || failure || !raw?.step_results?.[commitIndex])
+      throw new Error(
+        failure?.message || item?.error?.message || "Atomic transaction failed",
+      );
+    return statements.map((_, index) => {
+      const result = raw.step_results![index + 1]!;
+      const columns = result.cols.map((c) => c.name);
+      return {
+        columns,
+        rows: result.rows.map((row) =>
+          Object.fromEntries(
+            columns.map((name, i) => [name, decodeValue(row[i])]),
+          ),
+        ),
+        affectedRowCount: result.affected_row_count ?? 0,
+      };
+    });
   }
 
   async execute(sql: string, args?: SqlArg[]): Promise<SqlResult> {

@@ -1,3 +1,4 @@
+import { mergeLedgers } from "../finance/ledger/merge";
 import { emptySkincare } from "../skincare/model";
 import { emptyPortfolio, isFinancePortfolio } from "../finance/portfolio-model";
 import { emptyPlanning, isFinancePlanning } from "../finance/planning";
@@ -28,6 +29,8 @@ const ACK_KEY = "personal-workspace.cloud-ack.v2";
 const BASE_KEY = "personal-workspace.base.v1";
 
 interface FeatureSupport {
+  fast: boolean;
+  ledger: boolean;
   skin: boolean;
   vehicle: boolean;
   portfolio: boolean;
@@ -39,6 +42,8 @@ interface FeatureSupport {
 }
 
 const DEFAULT_SUPPORT: FeatureSupport = {
+  fast: false,
+  ledger: false,
   skin: false,
   vehicle: false,
   portfolio: false,
@@ -83,6 +88,22 @@ interface FeatureGate {
 
 const FEATURE_GATES: readonly FeatureGate[] = [
   {
+    pendingKey: "personal-workspace.ledger-pending.v1",
+    isSupported: (s) => s.ledger,
+    shouldPreserveLocal: (s) => !s.ledger,
+    hasLocalData: (w) =>
+      !!w.financeLedger && w.financeLedger.history.length > 0,
+    preserveLocal: (r, l) => ({ ...r, financeLedger: l.financeLedger }),
+    mergeUpgrade: (r, l) => ({
+      ...r,
+      financeLedger: mergeLedgers(undefined, l.financeLedger, r.financeLedger),
+    }),
+    pendingMessage: (_w, pending) =>
+      pending
+        ? "Money transactions saved on this device · update the Worker connection to sync the ledger"
+        : null,
+  },
+  {
     pendingKey: "personal-workspace.skincare-pending.v1",
     isSupported: (s) => s.skin,
     shouldPreserveLocal: (s) => !s.skin,
@@ -97,7 +118,9 @@ const FEATURE_GATES: readonly FeatureGate[] = [
       skincare: mergeRecordMap(emptySkincare, r.skincare, l.skincare),
     }),
     pendingMessage: (_w, pending) =>
-      pending ? "Skincare saved on this device · connection update needed" : null,
+      pending
+        ? "Skincare saved on this device · connection update needed"
+        : null,
   },
   {
     pendingKey: "personal-workspace.vehicles-pending.v1",
@@ -119,7 +142,9 @@ const FEATURE_GATES: readonly FeatureGate[] = [
       ),
     }),
     pendingMessage: (_w, pending) =>
-      pending ? "Vehicles saved on this device · connection update needed" : null,
+      pending
+        ? "Vehicles saved on this device · connection update needed"
+        : null,
   },
   {
     pendingKey: "personal-workspace.portfolio-pending.v1",
@@ -142,7 +167,9 @@ const FEATURE_GATES: readonly FeatureGate[] = [
       ),
     }),
     pendingMessage: (_w, pending) =>
-      pending ? "Portfolio saved on this device · connection update needed" : null,
+      pending
+        ? "Portfolio saved on this device · connection update needed"
+        : null,
   },
   {
     pendingKey: "personal-workspace.finance-planning-pending.v1",
@@ -276,7 +303,9 @@ function syncedStatusMessage(
   ) {
     return "Workout and routine history saved locally · deploy the updated Apps Script";
   }
-  return "Saved to per-page Sheet tables";
+  return support.fast
+    ? "Saved to Turso cloud storage"
+    : "Saved to per-page Sheet tables";
 }
 
 function remoteWorkspace(remote: SheetData): {
@@ -291,6 +320,22 @@ function remoteWorkspace(remote: SheetData): {
         : null;
   if (data === null) return { workspace: null, warnings: [] };
   if (isWorkspace(data)) return { workspace: data, warnings: [] };
+  const financeIssues = diagnoseWorkspace(data).filter((key) =>
+    key.startsWith("finance"),
+  );
+  if (financeIssues.length) {
+    try {
+      localStorage.setItem(
+        "personal-workspace.finance-recovery.v1",
+        JSON.stringify(data),
+      );
+    } catch {
+      /* Keep cloud data untouched even if recovery storage is full. */
+    }
+    throw new Error(
+      `Finance data needs review (${financeIssues.join(", ")}). Sync paused to preserve the original records. Download the finance recovery copy in Settings.`,
+    );
+  }
   const repaired = repairWorkspace(data);
   if (repaired) return repaired;
   const issues = diagnoseWorkspace(data);
@@ -460,7 +505,10 @@ export function useWorkspace() {
           throw new Error(
             "Portfolio records conflict with the Sheet. Export a backup before loading the latest tables.",
           );
-        if (parsed.financePlanning && !isFinancePlanning(parsed.financePlanning))
+        if (
+          parsed.financePlanning &&
+          !isFinancePlanning(parsed.financePlanning)
+        )
           throw new Error(
             "Monthly plans conflict with the Sheet. Export a backup before loading the latest tables.",
           );
@@ -477,6 +525,8 @@ export function useWorkspace() {
       cloudRevision.current = remote.workspaceRevision || "";
 
       const nextSupport: FeatureSupport = {
+        fast: remote.features?.fastBackend === true,
+        ledger: remote.features?.financeLedger === true,
         logs:
           remote.features?.workoutSets === true &&
           remote.features?.recurringChecks === true,
@@ -506,8 +556,8 @@ export function useWorkspace() {
       const connectedStatus = warnings.length
         ? `Connected · repaired ${warnings.join(", ")} rows`
         : tableMode.current
-          ? "Connected to per-page Sheet tables"
-          : "Legacy cloud storage · update Apps Script for per-page tables";
+          ? "Connected to cloud storage"
+          : "Legacy storage connection · update the backend";
 
       if (rawParsed) {
         const cloudDate = rawParsed.updatedAt ?? 0;
@@ -570,8 +620,8 @@ export function useWorkspace() {
           setSyncError(null);
           setStatus(
             tableMode.current
-              ? "Connected to per-page Sheet tables"
-              : "Legacy cloud storage · update Apps Script for per-page tables",
+              ? "Connected to cloud storage"
+              : "Legacy storage connection · update the backend",
           );
         } else {
           latest.current = safeMerged;
@@ -589,8 +639,8 @@ export function useWorkspace() {
       setSyncError(null);
       setStatus(
         tableMode.current
-          ? "Connected to per-page Sheet tables"
-          : "Legacy cloud storage · update Apps Script for per-page tables",
+          ? "Connected to cloud storage"
+          : "Legacy storage connection · update the backend",
       );
       readyRef.current = true;
       setReady(true);
@@ -604,6 +654,10 @@ export function useWorkspace() {
       ...change(previous),
       updatedAt: Math.max(Date.now(), previous.updatedAt + 1),
     };
+    if (!isWorkspace(next))
+      throw Error(
+        "Finance or workspace records need review. Restore a valid backup or load a validated cloud copy before editing.",
+      );
     latest.current = next;
     setData(next);
   }, []);
@@ -642,6 +696,13 @@ export function useWorkspace() {
   );
 
   const sync = useCallback(async () => {
+    if (!isWorkspace(latest.current)) {
+      setSyncState("error");
+      setSyncError(
+        "Finance records need recovery. Sync is paused; original records remain on this device.",
+      );
+      return;
+    }
     if (saving.current || !isConfigured()) return;
     saving.current = true;
     setSyncState("syncing");
@@ -658,8 +719,16 @@ export function useWorkspace() {
       let next = latest.current;
       let conflictAttempts = 0;
       while (next.updatedAt > cloudTimestamp.current) {
+        if (next.financeLedger?.history.length && !support.current.ledger) {
+          setSyncState("local");
+          setStatus(
+            "Money transactions saved on this device · update the Worker to sync safely",
+          );
+          return;
+        }
         if (tableMode.current) {
           const supported = { ...next };
+          if (!support.current.ledger) delete supported.financeLedger;
           if (!support.current.timeline) delete supported.financePortfolio;
           if (!support.current.skin) delete supported.skincare;
           try {

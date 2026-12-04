@@ -1,3 +1,5 @@
+import {parseMoneyMinor} from "../ledger/model";
+import {localDate} from "../../workspace/model";
 import type { FinanceCycle } from "../planning";
 import React, { useState, useRef } from "react";
 import { Category, type Expense } from "../types";
@@ -128,13 +130,15 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       return;
     }
 
+    if(date>localDate()){setSubmitError("Actual expenses cannot be future dated. Use a planned commitment instead.");return;}
     if (date < cycle.start || date > cycle.end) {
       setSubmitError(
         "Choose a date within the selected salary cycle, or switch cycles first.",
       );
       return;
     }
-    const numericAmount = parseFloat(amount);
+    let numericAmount:number;
+    try{numericAmount=parseMoneyMinor(amount)/100;}catch{setSubmitError("Use an amount with no more than two decimal places.");return;}
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setSubmitError("Please input a valid positive expense amount.");
       return;
@@ -142,7 +146,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
 
     if (receiptFile && !receiptReady) {
       setSubmitError(
-        "Deploy the updated planner Apps Script before uploading receipts.",
+        "Connect cloud storage before uploading receipts.",
       );
       return;
     }
