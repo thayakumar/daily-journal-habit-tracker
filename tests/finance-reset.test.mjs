@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createWorkspace, isWorkspace } from "../src/workspace/model.ts";
-import { freshFinance, financeResetError } from "../src/finance/reset.ts";
+import { freshFinance, financeResetError, financeStartsOn } from "../src/finance/reset.ts";
 import { mergeWorkspaces } from "../src/workspace/merge.ts";
 import { mcpFixture } from "./mcp-fixture.mjs";
 import { TursoClient } from "../worker/src/turso.ts";
@@ -41,6 +41,33 @@ function oldState() {
   ];
   return w;
 }
+test("editing the initial salary cycle moves the entry cutoff without changing the reset identity", () => {
+  const w = freshFinance(oldState(), marker);
+  w.financePlanning.cycles[0].start = "2026-11-26";
+  w.financeLedger.transactions = [{ date: "2026-11-26" }];
+  assert.equal(financeStartsOn(w), "2026-11-26");
+  assert.equal(financeResetError(w), null);
+  assert.deepEqual(w.financeReset, marker);
+  w.financeLedger.transactions[0].date = "2026-11-25";
+  assert.match(financeResetError(w), /2026-11-26/);
+  w.financeLedger.transactions = [];
+  w.financePlanning.cycles = [];
+  assert.equal(financeStartsOn(w), "2026-12-01");
+});
+test("Worker accepts an opening balance on the edited cycle start and rejects the previous day", async () => {
+  for (const [date, allowed] of [["2026-11-26", true], ["2026-11-25", false]]) {
+    const f = mcpFixture(), w = freshFinance(createWorkspace(), marker);
+    f.seed(w);
+    w.financePlanning.cycles[0].start = "2026-11-26";
+    w.financeLedger.accounts.push({ id: "bank", name: "Bank", kind: "bank", openingDate: date, openingMinor: 100000, openingCutoff: "start" });
+    const result = await (await f.request(new Request("https://api.test/", {
+      method: "POST",
+      body: JSON.stringify({ action: "saveWorkspace", data: w, baseRevision: "workspace-1", financeResetId: marker.id }),
+    }))).json();
+    assert.equal(result.success, allowed, JSON.stringify(result));
+    if (!allowed) assert.match(result.error, /2026-11-26/);
+  }
+});
 test("December clean start removes every finance collection and preserves other pages and cycle preference", () => {
   const old = oldState(),
     fresh = freshFinance(old, marker);

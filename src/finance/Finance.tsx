@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { financeStartsOn } from "./reset";
 import { LedgerWorkspace } from "./ledger/LedgerWorkspace";
 import { MonthlyBudget } from "./MonthlyBudget";
 import { Portfolio } from "./Portfolio";
@@ -112,7 +113,7 @@ function FinanceRoom({
           role="status"
           className="rounded-xl bg-[#EEF5F0] px-4 py-3 text-sm text-[#356651]"
         >
-          Finance starts on {data.financeReset.startsOn}. Add your current
+          Finance starts on {financeStartsOn(data)}. Add your current
           account balances, income and budgets to begin.
         </p>
       )}
