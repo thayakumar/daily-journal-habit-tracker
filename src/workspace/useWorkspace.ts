@@ -1,3 +1,4 @@
+import { replaceFinance, financeResetError } from "../finance/reset";
 import { mergeLedgers } from "../finance/ledger/merge";
 import { emptySkincare } from "../skincare/model";
 import { emptyPortfolio, isFinancePortfolio } from "../finance/portfolio-model";
@@ -464,7 +465,19 @@ export function useWorkspace() {
       hasFeatureUpgradeMerge: boolean;
     } => {
       const s = support.current;
-      const local = latest.current;
+      const resetChanged =
+        !!remoteInput.financeReset &&
+        remoteInput.financeReset.id !== latest.current.financeReset?.id;
+      const local = resetChanged
+        ? replaceFinance(latest.current, remoteInput)
+        : latest.current;
+      if (resetChanged) {
+        for (const gate of FEATURE_GATES)
+          if (/finance|portfolio|planning|ledger/.test(gate.pendingKey))
+            localStorage.removeItem(gate.pendingKey);
+        localStorage.removeItem("personal-workspace.finance-recovery.v1");
+        localStorage.removeItem("personal-workspace.last-import-backup");
+      }
       let parsed = remoteInput;
       const pendingMap = new Map<string, boolean>();
       let hasFeatureUpgradeMerge = false;
@@ -650,8 +663,16 @@ export function useWorkspace() {
 
   const update = useCallback((change: (previous: Workspace) => Workspace) => {
     const previous = latest.current;
+    const changed = change(previous);
+    const safeChange =
+      previous.financeReset &&
+      changed.financeReset?.id !== previous.financeReset.id
+        ? replaceFinance(changed, previous)
+        : changed;
+    const error = financeResetError(safeChange);
+    if (error) throw Error(error);
     const next = {
-      ...change(previous),
+      ...safeChange,
       updatedAt: Math.max(Date.now(), previous.updatedAt + 1),
     };
     if (!isWorkspace(next))

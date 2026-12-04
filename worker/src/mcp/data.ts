@@ -1,3 +1,5 @@
+import { resetFinance } from "../finance-reset.ts";
+import { financeResetError } from "../../../src/finance/reset.ts";
 import { financeRevision } from "../../../src/finance/legacy-history.ts";
 import { synchronizePortfolioPlan } from "../../../src/finance/sync-portfolio-plan.ts";
 import { emptyLedger } from "../../../src/finance/ledger/model.ts";
@@ -408,6 +410,14 @@ function routineCheck(
   reconcileRoutineHistory(original, s.workspace, new Set([a.habitId]));
 }
 export async function act(db: TursoClient, a: Action) {
+  if (a.operation === "reset_finance") {
+    if (a.startsOn > malaysiaDate())
+      throw new ActionError(
+        "INVALID_INPUT",
+        "Finance cannot start in the future.",
+      );
+    return resetFinance(db, a.expectedRevision, a.startsOn);
+  }
   const s = await snapshot(db);
   hydrate(s.workspace);
   let journal = a.operation === "habit_check";
@@ -608,6 +618,10 @@ export async function act(db: TursoClient, a: Action) {
     if (a.defaultStartDay !== undefined)
       s.workspace.financePlanning!.defaultStartDay = a.defaultStartDay;
     if (a.fitness !== undefined) s.workspace.fitness = a.fitness;
+  }
+  if (!journal) {
+    const error = financeResetError(s.workspace);
+    if (error) throw new ActionError("INVALID_INPUT", error);
   }
   validate(s, journal);
   if (!journal)

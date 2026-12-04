@@ -41,7 +41,6 @@ export function Portfolio({
   cycle,
   storageReady,
   initialSection = "overview",
-  migrationReady = false,
   cycleDisclosure,
 }: {
   data: Workspace;
@@ -49,7 +48,6 @@ export function Portfolio({
   cycle: FinanceCycle | undefined;
   storageReady: boolean;
   initialSection?: string;
-  migrationReady?: boolean;
   cycleDisclosure?: ReactNode;
 }) {
   const p = useMemo(
@@ -604,11 +602,8 @@ export function Portfolio({
       )}
       {tab === "accounts" && (
         <PortfolioAccountsTab
-          data={data}
-          update={update}
           p={p}
           cycle={cycle}
-          migrationReady={migrationReady}
           sortedSnapshots={sortedSnapshots}
           perfRows={perfRows}
           importPhase={importPhase}

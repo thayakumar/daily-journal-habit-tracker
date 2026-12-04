@@ -286,12 +286,15 @@ export function MonthlyBudget({
         <>
           {data.financeLedger && (
             <div className="space-y-3">
-              <Notice>
-                Actual totals below come from Transactions. The older budget
-                figures are forecasts and legacy expense reports; they do not
-                include new ledger entries. A planned commitment is not deducted
-                again from actual spending.
-              </Notice>
+              {!data.financeReset && (
+                <Notice>
+                  Actual totals below come from Transactions. The older budget
+                  figures are forecasts and legacy expense reports; they do not
+                  include new ledger entries. A planned commitment is not
+                  deducted again from actual spending.
+                </Notice>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-3">
                 {(() => {
                   const actual = ledgerSummary(
@@ -323,87 +326,89 @@ export function MonthlyBudget({
             </div>
           )}
           {/* Joined 2x3 Cashflow & Savings Bento Strips */}
-          <div className="grid gap-3 xl:grid-cols-2">
-            {(
-              [
+          {!data.financeReset && (
+            <div className="grid gap-3 xl:grid-cols-2">
+              {(
                 [
-                  {
-                    label: "Planned income",
-                    value: summary.income,
-                    hint: "Forecast, not deposits",
-                    semantic: false,
-                  },
-                  {
-                    label: "Commitments",
-                    value: summary.commitments,
-                    hint: "Fixed bills",
-                    semantic: false,
-                  },
-                  {
-                    label: "Legacy expenses",
-                    value: summary.spent,
-                    hint: `${summary.transactions.length} txns`,
-                    semantic: false,
-                  },
-                ],
-                [
-                  {
-                    label: "Expected",
-                    value: summary.expected,
-                    hint: "Planned savings",
-                    semantic: true,
-                  },
-                  {
-                    label: "Surplus",
-                    value: summary.surplus,
-                    hint: "Legacy estimate, not bank balance",
-                    semantic: true,
-                  },
-                  {
-                    label: "Remaining",
-                    value: summary.remaining,
-                    hint: "Budget left",
-                    semantic: true,
-                  },
-                ],
-              ] as const
-            ).map((group, groupIndex) => (
-              <div
-                key={groupIndex}
-                className="clay-card grid grid-cols-3 divide-x divide-[#EFE8DC] overflow-hidden rounded-2xl"
-              >
-                {group.map(({ label, value, hint, semantic }) => {
-                  const negative = value < 0;
-                  return (
-                    <div
-                      key={label}
-                      className={`min-w-0 px-3 py-3 sm:px-4 sm:py-3.5 ${
-                        negative ? "bg-[#FBECE7]/60" : ""
-                      }`}
-                    >
-                      <p className="truncate text-[11px] font-semibold text-[#6E6358] sm:text-xs">
-                        {label}
-                      </p>
-                      <p
-                        className={`mt-1 truncate font-display text-sm font-bold tabular-nums min-[375px]:text-base sm:text-xl ${
-                          negative
-                            ? "text-[#B84727]"
-                            : semantic && value > 0
-                              ? "text-[#356651]"
-                              : "text-[#24201D]"
+                  [
+                    {
+                      label: "Planned income",
+                      value: summary.income,
+                      hint: "Forecast, not deposits",
+                      semantic: false,
+                    },
+                    {
+                      label: "Commitments",
+                      value: summary.commitments,
+                      hint: "Fixed bills",
+                      semantic: false,
+                    },
+                    {
+                      label: "Legacy expenses",
+                      value: summary.spent,
+                      hint: `${summary.transactions.length} txns`,
+                      semantic: false,
+                    },
+                  ],
+                  [
+                    {
+                      label: "Expected",
+                      value: summary.expected,
+                      hint: "Planned savings",
+                      semantic: true,
+                    },
+                    {
+                      label: "Surplus",
+                      value: summary.surplus,
+                      hint: "Legacy estimate, not bank balance",
+                      semantic: true,
+                    },
+                    {
+                      label: "Remaining",
+                      value: summary.remaining,
+                      hint: "Budget left",
+                      semantic: true,
+                    },
+                  ],
+                ] as const
+              ).map((group, groupIndex) => (
+                <div
+                  key={groupIndex}
+                  className="clay-card grid grid-cols-3 divide-x divide-[#EFE8DC] overflow-hidden rounded-2xl"
+                >
+                  {group.map(({ label, value, hint, semantic }) => {
+                    const negative = value < 0;
+                    return (
+                      <div
+                        key={label}
+                        className={`min-w-0 px-3 py-3 sm:px-4 sm:py-3.5 ${
+                          negative ? "bg-[#FBECE7]/60" : ""
                         }`}
                       >
-                        {money(value)}
-                      </p>
-                      <p className="mt-0.5 hidden truncate text-[11px] text-[#6E6358] sm:block">
-                        {hint}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+                        <p className="truncate text-[11px] font-semibold text-[#6E6358] sm:text-xs">
+                          {label}
+                        </p>
+                        <p
+                          className={`mt-1 truncate font-display text-sm font-bold tabular-nums min-[375px]:text-base sm:text-xl ${
+                            negative
+                              ? "text-[#B84727]"
+                              : semantic && value > 0
+                                ? "text-[#356651]"
+                                : "text-[#24201D]"
+                          }`}
+                        >
+                          {money(value)}
+                        </p>
+                        <p className="mt-0.5 hidden truncate text-[11px] text-[#6E6358] sm:block">
+                          {hint}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
           <CategoryDonutChart
             month={cycle.month}
             source={data.financeLedger ? "ledger" : "legacy"}
@@ -603,65 +608,67 @@ export function MonthlyBudget({
               ),
             )}
           </div>
-          <Card
-            title="Expenses in this cycle"
-            subtitle={`${summary.transactions.length} transactions within ${cycle.start} → ${cycle.end} (synced with Expense Tracker).`}
-            action={
-              summary.transactions.length > 10 && (
-                <button
-                  type="button"
-                  className={secondaryClass}
-                  onClick={() => setShowAllExpenses((v) => !v)}
+          {!data.financeReset && (
+            <Card
+              title="Expenses in this cycle"
+              subtitle={`${summary.transactions.length} transactions within ${cycle.start} → ${cycle.end} (synced with Expense Tracker).`}
+              action={
+                summary.transactions.length > 10 && (
+                  <button
+                    type="button"
+                    className={secondaryClass}
+                    onClick={() => setShowAllExpenses((v) => !v)}
+                  >
+                    {showAllExpenses
+                      ? "Show fewer"
+                      : `Show all ${summary.transactions.length}`}
+                  </button>
+                )
+              }
+            >
+              {!summary.transactions.length ? (
+                <Empty>No expenses in these dates.</Empty>
+              ) : (
+                <div
+                  data-horizontal-scroll
+                  className="max-w-full overflow-x-auto"
                 >
-                  {showAllExpenses
-                    ? "Show fewer"
-                    : `Show all ${summary.transactions.length}`}
-                </button>
-              )
-            }
-          >
-            {!summary.transactions.length ? (
-              <Empty>No expenses in these dates.</Empty>
-            ) : (
-              <div
-                data-horizontal-scroll
-                className="max-w-full overflow-x-auto"
-              >
-                <table
-                  aria-label="Cycle expenses"
-                  className="w-full min-w-[450px] text-sm"
-                >
-                  <thead>
-                    <tr className="text-left text-xs text-[#8C8073]">
-                      <th className="pb-3">Date</th>
-                      <th>Item</th>
-                      <th>Category</th>
-                      <th className="text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...summary.transactions]
-                      .sort((a, b) => b.date.localeCompare(a.date))
-                      .slice(0, showAllExpenses ? undefined : 10)
-                      .map((e) => (
-                        <tr key={e.id} className="border-t border-[#EFE8DC]">
-                          <td className="whitespace-nowrap py-3 pr-3">
-                            {e.date}
-                          </td>
-                          <td className="max-w-60 break-words pr-3">
-                            {e.item}
-                          </td>
-                          <td className="pr-3">{e.category}</td>
-                          <td className="whitespace-nowrap text-right">
-                            {money(e.amount)}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+                  <table
+                    aria-label="Cycle expenses"
+                    className="w-full min-w-[450px] text-sm"
+                  >
+                    <thead>
+                      <tr className="text-left text-xs text-[#8C8073]">
+                        <th className="pb-3">Date</th>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th className="text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...summary.transactions]
+                        .sort((a, b) => b.date.localeCompare(a.date))
+                        .slice(0, showAllExpenses ? undefined : 10)
+                        .map((e) => (
+                          <tr key={e.id} className="border-t border-[#EFE8DC]">
+                            <td className="whitespace-nowrap py-3 pr-3">
+                              {e.date}
+                            </td>
+                            <td className="max-w-60 break-words pr-3">
+                              {e.item}
+                            </td>
+                            <td className="pr-3">{e.category}</td>
+                            <td className="whitespace-nowrap text-right">
+                              {money(e.amount)}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
         </>
       )}
       {cycleDialog && (

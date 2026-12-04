@@ -1,4 +1,4 @@
-import {ledgerActionSchema} from "../../../src/finance/ledger/schema.ts";
+import { ledgerActionSchema } from "../../../src/finance/ledger/schema.ts";
 import { z } from "zod";
 
 const text = z.string().max(10000);
@@ -7,7 +7,10 @@ const id = z.string().min(1).max(200);
 export const date = z.iso.date();
 const optionalDate = z.union([date, z.literal("")]);
 const amount = z.number().finite().nonnegative();
-const cash=amount.refine(n=>Math.abs(n*100-Math.round(n*100))<0.000001,"Cash amounts support at most two decimal places.");
+const cash = amount.refine(
+  (n) => Math.abs(n * 100 - Math.round(n * 100)) < 0.000001,
+  "Cash amounts support at most two decimal places.",
+);
 const stamp = z.iso.datetime({ offset: true });
 const base = { id };
 const phase = z.enum(["opening", "current", "closing"]);
@@ -150,7 +153,7 @@ export const collections: Record<string, Collection> = {
       ...base,
       date,
       item: name,
-      amount: cash.refine(n=>n>0,"Amount must be positive."),
+      amount: cash.refine((n) => n > 0, "Amount must be positive."),
       category: name,
       receiptName: text,
       receiptUrl: text,
@@ -176,7 +179,7 @@ export const collections: Record<string, Collection> = {
       cycleId: id,
       kind: z.enum(["income", "commitment", "budget", "balance"]),
       name,
-      amount:cash,
+      amount: cash,
       categories: z.array(text),
       liquid: z.boolean(),
     }),
@@ -194,7 +197,7 @@ export const collections: Record<string, Collection> = {
       costBasis: cash,
       planName: text,
       trackingFrom: date,
-      closedOn:optionalDate.optional(),
+      closedOn: optionalDate.optional(),
     }),
   },
   valuations: {
@@ -209,7 +212,7 @@ export const collections: Record<string, Collection> = {
       value: cash,
       units: amount,
       price: amount,
-      supersededBy:id.optional(),
+      supersededBy: id.optional(),
       updatedAt: stamp,
     }),
   },
@@ -223,7 +226,7 @@ export const collections: Record<string, Collection> = {
       kind: z.enum(["transfer", "contribution", "withdrawal", "fee"]),
       fromId: text,
       toId: text,
-      amount: cash.refine(n=>n>0,"Amount must be positive."),
+      amount: cash.refine((n) => n > 0, "Amount must be positive."),
       budgetIncluded: z.boolean(),
     }),
     note: "Flows explain recorded balances; they do not automatically change account valuations.",
@@ -255,7 +258,7 @@ export const collections: Record<string, Collection> = {
       phase,
       date,
       balance: cash,
-      supersededBy:id.optional(),
+      supersededBy: id.optional(),
       updatedAt: stamp,
     }),
   },
@@ -265,7 +268,7 @@ export const collections: Record<string, Collection> = {
     schema: object({
       ...base,
       name,
-      amount:cash,
+      amount: cash,
       frequency: z.enum(["monthly", "quarterly", "yearly", "weekly"]),
       nextDue: date,
       active: z.boolean(),
@@ -289,7 +292,7 @@ export const collections: Record<string, Collection> = {
   allocations: {
     domain: "portfolio",
     path: ["financePortfolio", "allocations"],
-    schema: object({ ...base, goalId: id, accountId: id, amount:cash }),
+    schema: object({ ...base, goalId: id, accountId: id, amount: cash }),
   },
   vehicles: {
     domain: "vehicles",
@@ -424,7 +427,17 @@ export const changeSchema = z.strictObject({
 });
 export type Change = z.infer<typeof changeSchema>;
 export const actionSchema = z.discriminatedUnion("operation", [
-  z.strictObject({operation:z.literal("finance_ledger"),expectedRevision:z.string(),action:ledgerActionSchema}),
+  z.strictObject({
+    operation: z.literal("reset_finance"),
+    expectedRevision: z.string().min(1),
+    startsOn: date,
+    confirmation: z.literal("DELETE_FINANCE_DATA"),
+  }),
+  z.strictObject({
+    operation: z.literal("finance_ledger"),
+    expectedRevision: z.string(),
+    action: ledgerActionSchema,
+  }),
   z.strictObject({
     operation: z.literal("batch"),
     expectedRevision: z.string(),

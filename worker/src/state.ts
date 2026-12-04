@@ -1,3 +1,4 @@
+import { financeResetError, replaceFinance } from "../../src/finance/reset.ts";
 import { isJournal, isWorkspace } from "../../src/workspace/model.ts";
 import { isFinanceLedger } from "../../src/finance/ledger/model.ts";
 import type { TursoClient } from "./turso.ts";
@@ -185,6 +186,21 @@ export async function handleSaveWorkspace(
     : {};
   // Older clients must not erase finance collections they do not know about.
   const candidate = { ...data };
+  if (
+    previous.financeReset &&
+    JSON.stringify(candidate.financeReset) !==
+      JSON.stringify(previous.financeReset)
+  )
+    return jsonResponse(
+      {
+        success: false,
+        code: "CONFLICT",
+        workspaceRevision: currentRev,
+        error:
+          "Finance was reset. Reload the current finance data before saving.",
+      },
+      origin,
+    );
   for (const key of [
     "financeLegacyHistory",
     "financeLedger",
@@ -264,6 +280,11 @@ export async function handleSaveWorkspace(
         400,
       );
   }
+  const resetError = financeResetError(
+    candidate as unknown as import("../../src/workspace/model.ts").Workspace,
+  );
+  if (resetError)
+    return jsonResponse({ success: false, error: resetError }, origin, 400);
   const serialized = JSON.stringify(candidate);
   const nextRevision = await sha256Hex(serialized);
   const now = Date.now();
@@ -448,6 +469,11 @@ export async function handleImportFromSheets(
         Object.assign(sheet.workspace, { [key]: oldWorkspace[key] });
     }
   }
+  if (sheet.workspace && oldWorkspace.financeReset)
+    sheet.workspace = replaceFinance(
+      sheet.workspace as unknown as import("../../src/workspace/model.ts").Workspace,
+      oldWorkspace as unknown as import("../../src/workspace/model.ts").Workspace,
+    ) as unknown as Record<string, unknown>;
   // A legacy Sheets export cannot contain the new ledger. Preserve it explicitly.
   if (sheet.workspace && oldWorkspace.financeLedger !== undefined) {
     if (!isFinanceLedger(oldWorkspace.financeLedger))

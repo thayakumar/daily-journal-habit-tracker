@@ -79,10 +79,10 @@ export function LegacyFinanceHistory({
   return (
     <details className="rounded-xl border border-[#E7DDD0] p-3">
       <summary className="cursor-pointer font-semibold">
-        Legacy finance correction history
+        Finance correction history
       </summary>
       <p className="my-2 text-sm">
-        Edits and deletions made after this update retain their previous values.
+        Edits and deletions retain their previous values.
         Restore checks for newer changes before applying an older version.
       </p>
       {error && <Notice error>{error}</Notice>}

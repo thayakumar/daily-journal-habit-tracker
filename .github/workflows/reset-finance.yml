@@ -1,0 +1,42 @@
+name: Reset finance data
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: First day of finance tracking (YYYY-MM-DD)
+        required: true
+        default: '2026-12-01'
+        type: string
+      expected_revision:
+        description: Current workspace revision from the app API
+        required: true
+        type: string
+      confirmation:
+        description: Confirm deletion of all finance data
+        required: true
+        type: choice
+        options:
+          - DELETE_FINANCE_DATA
+permissions:
+  contents: read
+concurrency:
+  group: finance-reset
+  cancel-in-progress: false
+jobs:
+  reset-finance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Clear finance and verify unrelated data
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          FINANCE_RESET_CONFIRMATION: ${{ inputs.confirmation }}
+          FINANCE_START_DATE: ${{ inputs.start_date }}
+          FINANCE_EXPECTED_REVISION: ${{ inputs.expected_revision }}
+        run: node scripts/reset-finance.mjs

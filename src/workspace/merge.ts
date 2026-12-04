@@ -1,3 +1,4 @@
+import { replaceFinance } from "../finance/reset.ts";
 import { isFinanceLedger } from "../finance/ledger/model.ts";
 import { withLedger } from "../finance/ledger/workspace.ts";
 import { mergeLedgers } from "../finance/ledger/merge.ts";
@@ -526,6 +527,18 @@ export function mergeWorkspaces(
   local: Workspace,
   remote: Workspace,
 ): Workspace {
+  const markers = [local, remote]
+    .filter((w) => w.financeReset)
+    .sort((a, b) => b.financeReset!.at.localeCompare(a.financeReset!.at));
+  const winner = markers[0];
+  if (winner) {
+    if (local.financeReset?.id !== winner.financeReset!.id)
+      local = replaceFinance(local, winner);
+    if (remote.financeReset?.id !== winner.financeReset!.id)
+      remote = replaceFinance(remote, winner);
+    if (base && base.financeReset?.id !== winner.financeReset!.id)
+      base = replaceFinance(base, winner);
+  }
   const b = base ?? undefined;
   const financePlanning = mergePlanning(
     b?.financePlanning,
@@ -655,6 +668,7 @@ export function mergeWorkspaces(
       remote.vocabulary,
       (_bv, lv, rv) => newestStamp(lv, rv),
     ),
+    financeReset: remote.financeReset ?? local.financeReset,
     financeExpenses: mergeById(
       b?.financeExpenses,
       local.financeExpenses,

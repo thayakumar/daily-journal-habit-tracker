@@ -1,4 +1,4 @@
-const CACHE_NAME = 'journal-workspace-v3';
+const CACHE_NAME = 'journal-workspace-v4';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', event => {
   event.waitUntil(Promise.all([

@@ -1,3 +1,4 @@
+import { readStateRows } from "./state.ts";
 import type { TursoClient } from "./turso.ts";
 import {
   callAppsScriptPost,
@@ -73,7 +74,11 @@ export async function offloadMediaById(
       try {
         const verify = await callAppsScriptPost(
           env,
-          { action: "getSkincarePhoto", fileId: driveFileId, uploadedOnly: true },
+          {
+            action: "getSkincarePhoto",
+            fileId: driveFileId,
+            uploadedOnly: true,
+          },
           fetchImpl,
         );
         if (verify.success === true && verify.base64) {
@@ -389,8 +394,29 @@ export async function handleUploadFinanceReceipt(
     );
   }
 
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([fileMimeType,fileName,fileBase64])));
-  const stagingId=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const workspace = (await readStateRows(db)).get("workspace");
+  const reset = workspace
+    ? JSON.parse(workspace.value).financeReset
+    : undefined;
+  if (reset && payload.financeResetId !== reset.id)
+    return jsonResponse(
+      {
+        success: false,
+        code: "FINANCE_RESET",
+        error: "Finance was reset. Reload before uploading a receipt.",
+      },
+      origin,
+      409,
+    );
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(
+      JSON.stringify([reset?.id ?? "", fileMimeType, fileName, fileBase64]),
+    ),
+  );
+  const stagingId = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
   const createdAt = new Date().toISOString();
 
   await db.execute(

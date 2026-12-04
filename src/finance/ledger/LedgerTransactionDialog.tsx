@@ -51,12 +51,14 @@ export function LedgerTransactionDialog({
   onSave,
   onClose,
   receiptReady = false,
+  financeResetId,
 }: {
   ledger: FinanceLedger;
   initial?: TransactionDraft;
   onSave: (draft: TransactionDraft) => void;
   onClose: () => void;
   receiptReady?: boolean;
+  financeResetId?:string;
 }) {
   const [draft, setDraft] = useState<TransactionDraft>(() =>
     initial
@@ -252,7 +254,7 @@ export function LedgerTransactionDialog({
           throw Error(
             "Receipt uploads are unavailable while the cloud connection is offline.",
           );
-        const uploaded = await uploadFinanceReceipt(file);
+        const uploaded = await uploadFinanceReceipt(file,financeResetId);
         value.receiptName = uploaded.receiptName;
         value.receiptUrl = uploaded.receiptUrl;
       }

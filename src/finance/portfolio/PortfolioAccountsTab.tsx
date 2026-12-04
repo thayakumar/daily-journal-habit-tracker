@@ -5,9 +5,8 @@ import {
   Empty,
   inputClass,
   secondaryClass,
-  type Update,
 } from "../../workspace/ui";
-import type { Workspace } from "../../workspace/model";
+
 import { money, type FinanceCycle } from "../planning";
 import {
   latestSnapshot,
@@ -15,7 +14,7 @@ import {
   type investmentPerformance,
   type Phase,
 } from "../portfolio-model";
-import { LegacyImport } from "../components/LegacyImport";
+
 import {
   PHASES,
   PORTFOLIO_TABLE_CLASS,
@@ -24,11 +23,8 @@ import {
 } from "./fields";
 
 export function PortfolioAccountsTab({
-  data,
-  update,
   p,
   cycle,
-  migrationReady,
   sortedSnapshots,
   perfRows,
   importPhase,
@@ -39,11 +35,8 @@ export function PortfolioAccountsTab({
   renderAction,
   renderAdd,
 }: {
-  data: Workspace;
-  update: Update;
   p: FinancePortfolio;
   cycle: FinanceCycle | undefined;
-  migrationReady: boolean;
   sortedSnapshots: FinancePortfolio["snapshots"];
   perfRows: ReturnType<typeof investmentPerformance>;
   importPhase: Phase;
@@ -73,12 +66,6 @@ export function PortfolioAccountsTab({
         subtitle="MYR valuations only. Store masked references and password-manager links; no banking passwords, PINs or OTPs."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <LegacyImport
-              compact
-              data={data}
-              update={update}
-              ready={migrationReady}
-            />
             {renderAdd("accounts")}
           </div>
         }
