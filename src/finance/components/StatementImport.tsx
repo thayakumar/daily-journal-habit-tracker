@@ -12,6 +12,7 @@ import {
   parseStatement,
   duplicateExpense,
   type ImportRow,
+  type StatementExpense,
 } from "../statement-import";
 import type { FinanceCycle } from "../planning";
 import { Category } from "../types";
@@ -19,11 +20,19 @@ export function StatementImport({
   cycle,
   existing,
   onSave,
+  categoryOptions = Object.values(Category),
+  commitments = [],
 }: {
   cycle: FinanceCycle;
   existing: FinanceExpense[];
-  onSave: (rows: FinanceExpense[]) => void;
+  onSave: (rows: StatementExpense[]) => void;
+  categoryOptions?: string[];
+  commitments?: { id: string; name: string }[];
 }) {
+  function reviewRows(value: string, selectedYear: number) {
+    const fallback = categoryOptions.find(c => /^(unknown|other expense)$/i.test(c)) ?? categoryOptions[0] ?? "";
+    return parseStatement(value, selectedYear).map(r => ({ ...r, category: categoryOptions.includes(r.category) ? r.category : fallback }));
+  }
   const [open, setOpen] = useState(false),
     [text, setText] = useState(""),
     [rows, setRows] = useState<ImportRow[]>([]),
@@ -79,7 +88,7 @@ export function StatementImport({
       const result = await w.recognize(file);
       if (alive.current && generation.current === request) {
         setText(result.data.text);
-        setRows(parseStatement(result.data.text, year));
+        setRows(reviewRows(result.data.text, year));
         setStatus("Text extracted. Review every row before importing.");
       }
     } catch (e) {
@@ -108,12 +117,14 @@ export function StatementImport({
   function save() {
     const chosen = rows.filter((r) => r.selected),
       today = localDate(),
-      batch: FinanceExpense[] = [];
+      batch: StatementExpense[] = [];
     if (!chosen.length) {
       setError("Select the debit transactions you want to import.");
       return;
     }
     for (const r of chosen) {
+      if (!categoryOptions.includes(r.category)) { setError("A category changed or was archived. Choose a current category for every selected row."); return; }
+      if (r.category.toLowerCase() === "commitments" && !commitments.some(c => c.id === r.commitmentId)) { setError("Choose the monthly commitment for each Commitments row."); return; }
       if (
         !/^\d{4}-\d{2}-\d{2}$/.test(r.date) ||
         !Number.isFinite(Date.parse(r.date)) ||
@@ -143,6 +154,7 @@ export function StatementImport({
         item: r.item.trim(),
         amount: Math.round(Number(r.amount) * 100) / 100,
         category: r.category,
+        commitmentId: r.category.toLowerCase() === "commitments" ? r.commitmentId : undefined,
         receiptName: "Bulk screenshot import · reviewed",
         receiptUrl: "",
         createdAt: new Date().toISOString(),
@@ -240,7 +252,7 @@ export function StatementImport({
             className={secondaryClass}
             disabled={busy || !text.trim()}
             onClick={() => {
-              setRows(parseStatement(text, year));
+              setRows(reviewRows(text, year));
               setError("");
             }}
           >
@@ -299,15 +311,18 @@ export function StatementImport({
                   </Field>
                   <Field label={`Category · row ${i + 1}`}>
                     <select
+                      aria-label={`Category · row ${i + 1}`}
                       className={inputClass}
                       value={r.category}
                       onChange={(e) => edit(r.id, "category", e.target.value)}
                     >
-                      {Object.values(Category).map((c) => (
+                      <option value="">Choose a current category</option>
+                      {categoryOptions.map((c) => (
                         <option key={c}>{c}</option>
                       ))}
                     </select>
                   </Field>
+                  {r.category.toLowerCase() === "commitments" && <Field label={`Commitment · row ${i + 1}`}><select aria-label={`Commitment · row ${i + 1}`} className={inputClass} value={r.commitmentId ?? ""} onChange={e => edit(r.id, "commitmentId", e.target.value)}><option value="">Choose the monthly commitment</option>{commitments.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
                 </div>
                 <p className="mt-2 text-xs text-amber-700">
                   {r.warning}

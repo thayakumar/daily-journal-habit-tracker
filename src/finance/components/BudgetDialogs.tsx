@@ -405,7 +405,7 @@ export function PlanRowDialog({
             }
           />
         </Field>
-        <Field label="Amount (RM)">
+        <Field label={rowDialog.kind === "commitment" ? "Expected payment (RM)" : rowDialog.kind === "budget" ? "Spending limit (RM)" : "Amount (RM)"}>
           <input
             aria-label="Plan row amount"
             required
@@ -422,6 +422,7 @@ export function PlanRowDialog({
             }
           />
         </Field>
+        {rowDialog.kind === "commitment" && <p className="text-sm text-[#6E6358]">This is a planned bill amount. To record money actually paid, use Transactions → Quick expense / income → Commitments and select this bill. The plan alone does not deduct money.</p>}
         {rowDialog.kind === "budget" && (
           <fieldset>
             <legend className="mb-2 text-xs font-medium text-[#62584E]">

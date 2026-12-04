@@ -7,7 +7,9 @@ export interface ImportRow {
   category: string;
   selected: boolean;
   warning: string;
+  commitmentId?: string;
 }
+export type StatementExpense = FinanceExpense & { commitmentId?: string };
 export function statementDate(value: string, year: number): string {
   let y: number, m: number, d: number;
   const iso = value.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);

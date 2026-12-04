@@ -1,9 +1,9 @@
 import { type FinanceLedger, parseMoneyMinor } from "./model.ts";
 import type { LedgerAction } from "./actions.ts";
-import type { FinanceExpense } from "../../workspace/model.ts";
+import type { StatementExpense } from "../statement-import.ts";
 export function statementLedgerActions(
   ledger: FinanceLedger,
-  rows: FinanceExpense[],
+  rows: StatementExpense[],
   accountId: string,
   budgetId?: string,
   alreadyIncluded = false,
@@ -14,21 +14,18 @@ export function statementLedgerActions(
   const categories = [...ledger.categories],
     actions: LedgerAction[] = [];
   for (const row of rows) {
-    let category = categories.find(
+    const category = categories.find(
       (c) =>
         c.kind === "expense" &&
         !c.archived &&
         c.name.toLowerCase() === row.category.toLowerCase(),
     );
     if (!category) {
-      category = {
-        id: crypto.randomUUID(),
-        name: row.category || "Unknown",
-        kind: "expense",
-      };
-      categories.push(category);
-      actions.push({ type: "save_category", category });
+      throw Error(`Choose a current expense category for ${row.item}. Categories changed; review the import again.`);
     }
+    const commitment = category.name.toLowerCase() === "commitments";
+    const occurrence = ledger.occurrences.find(o => o.id === row.commitmentId);
+    if (commitment && (!occurrence || occurrence.kind !== "expense" || occurrence.state !== "scheduled")) throw Error(`Choose a scheduled commitment for ${row.item}.`);
     actions.push({
       type: "create_transaction",
       draft: {
@@ -40,7 +37,8 @@ export function statementLedgerActions(
         amountMinor: parseMoneyMinor(row.amount),
         accountId,
         categoryId: category.id,
-        budgetId: budgetId || undefined,
+        budgetId: commitment ? undefined : budgetId || undefined,
+        occurrenceId: commitment ? row.commitmentId : undefined,
         balanceMode: alreadyIncluded ? "already_in_opening" : "apply",
         reason,
         receiptName: row.receiptName,
