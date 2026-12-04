@@ -1,0 +1,42 @@
+import { useState } from "react";
+import { Search, RefreshCw, FileText, Pencil, RotateCcw, Receipt } from "lucide-react";
+import type { FinanceLedger, TransactionDraft } from "./model";
+import { moneyMinor } from "./model";
+import { TRANSACTION_NAMES } from "./LedgerTransactionDialog";
+import { categoryIcon } from "./category-icon";
+
+export function LedgerHistory({ ledger, start, end, onEdit, onReverse, onReceipt, onSync }: {
+  ledger: FinanceLedger; start: string; end: string;
+  onEdit: (draft: TransactionDraft) => void;
+  onReverse: (id: string, restore: boolean) => void;
+  onReceipt: (url: string) => void;
+  onSync?: () => void;
+}) {
+  const [search,setSearch]=useState("");
+  const [category,setCategory]=useState("");
+  const [type,setType]=useState("");
+  const [outside,setOutside]=useState(false);
+  const rows=ledger.transactions.filter(t=>(outside || (t.date>=start&&t.date<=end))&&(!type||t.kind===type)&&(!category||t.allocations.some(a=>a.categoryId===category))&&`${t.description} ${t.allocations.map(a=>ledger.categories.find(c=>c.id===a.categoryId)?.name??"").join(" ")}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
+  return <section id="expense-history-root" className="clay-card min-w-0 space-y-4 rounded-2xl p-4 sm:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFE8DC] pb-4">
+      <div><h2 className="font-display text-xl font-semibold text-[#24201D]">Expense History Log</h2><p className="mt-1 text-base text-[#6E6358]">Expenses and income · updates as soon as you save</p></div>
+      {onSync&&<button type="button" onClick={onSync} className="flex min-h-11 items-center gap-2 rounded-xl border border-[#DFD5C6] bg-white px-4 py-2 text-base font-semibold text-[#3B342E]"><RefreshCw className="h-4 w-4" />Sync transactions</button>}
+    </div>
+    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(140px,0.6fr)]">
+      <div className="relative min-w-0"><Search className="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-[#6E6358]" /><input aria-label="Search ledger transactions" placeholder="Search by item or category…" value={search} onChange={e=>setSearch(e.target.value)} className="min-h-12 w-full min-w-0 rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] py-2 pl-10 pr-3 text-base outline-none focus:border-[#D95D39]" /></div>
+      <select aria-label="History category" value={category} onChange={e=>setCategory(e.target.value)} className="min-h-12 min-w-0 rounded-xl border border-[#E7DDD0] bg-[#FAF7F2] px-3 text-base"><option value="">All categories</option>{ledger.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      <select aria-label="History transaction type" value={type} onChange={e=>setType(e.target.value)} className="min-h-11 min-w-0 rounded-xl border border-[#E7DDD0] bg-white px-3 text-base"><option value="">All transaction types</option>{Object.entries(TRANSACTION_NAMES).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
+      {ledger.transactions.some(t=>t.date<start||t.date>end)&&<label className="flex min-h-11 items-center gap-2 text-base"><input className="h-5 w-5 accent-[#D95D39]" type="checkbox" checked={outside} onChange={e=>setOutside(e.target.checked)} />Include other cycles</label>}
+    </div>
+    {!rows.length?<div className="rounded-xl border border-dashed border-[#EAE2D6] bg-[#FAF7F2] py-12 text-center text-[#6E6358]"><Receipt className="mx-auto mb-3 h-8 w-8" /><p className="text-base font-semibold">No transactions recorded</p><p className="mt-1 text-base">Record an entry using the form, or change your filters.</p></div>:<div data-horizontal-scroll className="max-w-full overflow-x-auto rounded-xl border border-[#EAE2D6]">
+      <table className="w-full divide-y divide-[#EFE8DC] text-left text-base"><thead className="hidden bg-[#FAF7F2] text-sm font-semibold text-[#5C5248] md:table-header-group"><tr>{["Date","Category","Item","Amount","Receipt / actions"].map(t=><th scope="col" className="px-4 py-3" key={t}>{t}</th>)}</tr></thead>
+      <tbody className="divide-y divide-[#EFE8DC] bg-white">{rows.map(t=>{const names=t.allocations.map(a=>ledger.categories.find(c=>c.id===a.categoryId)?.name??"Other").join(", ")||TRANSACTION_NAMES[t.kind];const Icon=categoryIcon(names);return <tr key={t.id} className={`transition-colors hover:bg-[#FAF7F2]/70 ${t.status==="reversed"?"opacity-60":""}`}>
+        <td className="hidden whitespace-nowrap px-4 py-4 text-[#6E6358] md:table-cell">{t.date}</td>
+        <td className="hidden px-4 py-4 md:table-cell"><span className="inline-flex items-center gap-2 rounded-lg border border-[#EAE2D6] bg-[#F3EDE3] px-2 py-1 text-sm font-semibold text-[#5C5248]"><Icon className="h-4 w-4 shrink-0" />{names}</span></td>
+        <td className="px-3 py-4 md:px-4"><div className="flex items-start gap-2.5 md:block"><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3EDE3] text-[#5C5248] md:hidden"><Icon className="h-5 w-5" /></span><div className="min-w-0"><p className="break-words font-semibold text-[#24201D]">{t.description}</p><p className="mt-1 text-sm text-[#6E6358] md:hidden">{t.date} · {names}</p><p className="mt-1 text-sm text-[#6E6358]">{TRANSACTION_NAMES[t.kind]}{t.status!=="posted"?` · ${t.status}`:""}</p><p className="mt-1 break-words text-sm text-[#6E6358]">{t.postings.map(p=>`${ledger.accounts.find(a=>a.id===p.accountId)?.name??"Account"}: ${moneyMinor(p.deltaMinor)}`).join(" · ")}</p></div></div></td>
+        <td className={`whitespace-nowrap px-3 py-4 font-semibold tabular-nums ${t.kind==="income"?"text-[#356651]":"text-[#24201D]"}`}>{t.kind==="income"?"+":""}{moneyMinor(t.amountMinor)}</td>
+        <td className="px-3 py-4"><div className="flex flex-wrap justify-end gap-2">{t.receiptUrl&&<button type="button" aria-label="Receipt" onClick={()=>onReceipt(t.receiptUrl!)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#F2C9BC] bg-[#FBECE7] px-3 text-base font-semibold text-[#A83E20]"><FileText className="h-5 w-5" /><span className="hidden lg:inline">View</span></button>}{t.status!=="reversed"&&<button type="button" aria-label="Edit" onClick={()=>onEdit(t.draft)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#DFD5C6] px-3 text-base"><Pencil className="h-4 w-4" /><span className="hidden lg:inline">Edit</span></button>}<button type="button" aria-label={t.status==="reversed"?"Undo reversal":"Reverse"} onClick={()=>onReverse(t.id,t.status==="reversed")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#DFD5C6] px-3 text-base"><RotateCcw className="h-4 w-4" /><span className="hidden lg:inline">{t.status==="reversed"?"Restore":"Reverse"}</span></button></div></td>
+      </tr>;})}</tbody></table>
+    </div>}
+  </section>;
+}

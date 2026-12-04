@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { FileUp, Plus, Trash2 } from "lucide-react";
+import { useState, useRef } from "react";
+import { FileUp, Plus, Trash2, Tag } from "lucide-react";
+import { EntryCard } from "./EntryCard";
+import { categoryIcon } from "./category-icon";
+import { occurrenceResult } from "./calculations";
 import { Dialog } from "../../workspace/Dialog";
 import {
   Field,
@@ -52,6 +55,11 @@ export function LedgerTransactionDialog({
   onClose,
   receiptReady = false,
   financeResetId,
+  inline = false,
+  commitmentIds = [],
+  budgetSuggestions = {},
+  start,
+  end,
 }: {
   ledger: FinanceLedger;
   initial?: TransactionDraft;
@@ -59,6 +67,11 @@ export function LedgerTransactionDialog({
   onClose: () => void;
   receiptReady?: boolean;
   financeResetId?:string;
+  inline?: boolean;
+  commitmentIds?: string[];
+  budgetSuggestions?: Record<string,string>;
+  start?: string;
+  end?: string;
 }) {
   const [draft, setDraft] = useState<TransactionDraft>(() =>
     initial
@@ -67,7 +80,7 @@ export function LedgerTransactionDialog({
           id: uid(),
           requestId: uid(),
           kind: "expense",
-          date: localDate(),
+          date: inline && start && (localDate() < start || (end && localDate() > end)) ? start : localDate(),
           description: "",
           amountMinor: 0,
           accountId:
@@ -75,7 +88,7 @@ export function LedgerTransactionDialog({
               ?.id ??
             ledger.accounts.find((a) => !a.closedOn)?.id ??
             "",
-          categoryId: "expense:0",
+          categoryId: inline ? "" : "expense:0",
           status: "posted",
           balanceMode: "apply",
         },
@@ -108,6 +121,8 @@ export function LedgerTransactionDialog({
       })) ?? [],
   );
   const [file, setFile] = useState<File | null>(null);
+  const receiptInput = useRef<HTMLInputElement>(null);
+  const [dragActive,setDragActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const accounts = ledger.accounts.filter(
@@ -122,6 +137,8 @@ export function LedgerTransactionDialog({
   const budgets = ledger.budgets.filter(
     (b) => !b.archived && b.start <= draft.date && b.end >= draft.date,
   );
+  const isCommitment = draft.kind === "expense" && categories.find(c => c.id === draft.categoryId)?.name.toLowerCase() === "commitments";
+  const Container = inline ? EntryCard : Dialog;
   const categoryRelevant = [
     "income",
     "expense",
@@ -189,7 +206,7 @@ export function LedgerTransactionDialog({
       kind,
       toAccountId: "",
       categoryId:
-        kind === "income"
+        inline ? "" : kind === "income"
           ? "income:0"
           : ["fee", "asset_purchase", "asset_sale", "debt_repayment"].includes(
                 kind,
@@ -210,8 +227,12 @@ export function LedgerTransactionDialog({
     setError("");
     setBusy(true);
     try {
+      if (categoryRelevant && !splits.length && !categories.some(c => c.id === draft.categoryId)) throw Error("Choose a current category.");
+      if (inline && ((start && draft.date < start) || (end && draft.date > end))) throw Error("Choose a date within the selected salary cycle, or switch cycles first.");
+      if (isCommitment && !draft.occurrenceId) throw Error("Choose the monthly commitment you paid.");
       const value: TransactionDraft = {
         ...draft,
+        categoryId: categoryRelevant ? draft.categoryId || undefined : undefined,
         toAccountId: counterpartRelevant
           ? draft.toAccountId || undefined
           : undefined,
@@ -245,7 +266,7 @@ export function LedgerTransactionDialog({
               amountMinor: parseMoneyMinor(p.amount),
             }))
           : undefined,
-        budgetId: draft.budgetId || undefined,
+        budgetId: isCommitment ? undefined : draft.budgetId || undefined,
         occurrenceId: draft.occurrenceId || undefined,
         relatedId: draft.relatedId || undefined,
       };
@@ -266,20 +287,20 @@ export function LedgerTransactionDialog({
     }
   }
   return (
-    <Dialog
+    <Container
       title={
         initial && ledger.transactions.some((t) => t.id === initial.id)
           ? "Edit transaction"
-          : "Record transaction"
+          : inline ? "New transaction" : "Record transaction"
       }
       onClose={() => {
         if (!busy) onClose();
       }}
       wide
     >
-      <form onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form id={inline ? "expense-entry-form" : undefined} onSubmit={(e) => void submit(e)} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField
+          <div className="sm:col-span-2">          <SelectField
             label="Transaction type"
             value={draft.kind}
             onChange={(value) => changeKind(value as TransactionKind)}
@@ -288,24 +309,14 @@ export function LedgerTransactionDialog({
               name,
             }))}
           />
-          <Field label="Transaction date">
-            <input
-              aria-label="Transaction date"
-              className={inputClass}
-              type="date"
-              required
-              max={draft.status === "posted" ? localDate() : undefined}
-              value={draft.date}
-              onChange={(e) => setDraft({ ...draft, date: e.target.value })}
-            />
-          </Field>
-          <Field label="Description">
-            <input
+</div>
+          <div className="sm:col-span-2">          <Field label="Description">
+            <div className="relative"><Tag className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6E6358]" /><input
               data-autofocus
               aria-label="Transaction description"
               required
               maxLength={500}
-              className={inputClass}
+              className={`${inputClass} pl-10`}
               value={draft.description}
               onChange={(e) =>
                 setDraft({ ...draft, description: e.target.value })
@@ -316,8 +327,10 @@ export function LedgerTransactionDialog({
                   : "What happened to your money?"
               }
             />
+            </div>
           </Field>
-          <MoneyField
+</div>
+          <div className="grid min-w-0 grid-cols-2 gap-3 sm:col-span-2">          <MoneyField
             label="Transaction amount (RM)"
             value={amount}
             onChange={setAmount}
@@ -332,6 +345,18 @@ export function LedgerTransactionDialog({
                     : undefined
             }
           />
+          <Field label="Transaction date">
+            <input
+              aria-label="Transaction date"
+              className={inputClass}
+              type="date"
+              required
+              max={draft.status === "posted" ? localDate() : undefined}
+              value={draft.date}
+              onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+            />
+          </Field>
+</div>
           <SelectField
             label={mainLabel}
             value={draft.accountId}
@@ -347,6 +372,7 @@ export function LedgerTransactionDialog({
             />
           )}
           {categoryRelevant && !splits.length && (
+            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-2 block text-base font-semibold text-[#5C5248]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">{categories.map(c=>{const Icon=categoryIcon(c.name);return <button type="button" key={c.id} aria-pressed={draft.categoryId===c.id} onClick={()=>{setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""});}} className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${draft.categoryId===c.id?"border-[#D95D39] bg-[#FBECE7] font-semibold text-[#A83E20] shadow-xs":"border-[#E7DDD0] bg-[#FAF7F2]/70 text-[#5C5248] hover:border-[#D6C8B6] hover:bg-[#F3EDE3]"}`}><Icon className="h-5 w-5 shrink-0" /><span className="break-words">{c.name}</span></button>;})}</div></div> :
             <SelectField
               label={
                 draft.kind === "income"
@@ -360,7 +386,7 @@ export function LedgerTransactionDialog({
               options={categories}
             />
           )}
-          {budgetRelevant && !splits.length && (
+          {budgetRelevant && !splits.length && !isCommitment && (
             <SelectField
               label="Count against spending limit (optional)"
               value={draft.budgetId ?? ""}
@@ -430,20 +456,19 @@ export function LedgerTransactionDialog({
               { id: "draft", name: "Draft / planned · no balance effect" },
             ]}
           />
-          <SelectField
-            label="Link an expected bill or income (optional)"
+          {(isCommitment || !inline) && <SelectField
+            label={isCommitment ? "Which monthly commitment?" : "Link an expected bill or income (optional)"}
             value={draft.occurrenceId ?? ""}
-            onChange={(occurrenceId) => setDraft({ ...draft, occurrenceId })}
+            onChange={(occurrenceId) => { const o=ledger.occurrences.find(o=>o.id===occurrenceId);setDraft({ ...draft, occurrenceId, ...(isCommitment && o ? {description:o.name,budgetId:""}: {}) });if(isCommitment&&o)setAmount(amountInput(occurrenceResult(ledger,o.id).outstandingMinor));}}
             options={ledger.occurrences
               .filter(
                 (o) =>
-                  !["skipped", "cancelled"].includes(o.state) ||
-                  o.id === draft.occurrenceId,
+                  (isCommitment ? commitmentIds.includes(o.id) && o.state === "scheduled" : o.kind === draft.kind && !["skipped", "cancelled"].includes(o.state)) || o.id === draft.occurrenceId,
               )
               .map((o) => ({ id: o.id, name: `${o.dueDate} · ${o.name}` }))}
-            required={false}
+            required={isCommitment}
             empty="Not linked to a plan"
-          />
+          />}
         </div>
         {draft.kind === "transfer" && (
           <Notice>
@@ -625,7 +650,7 @@ export function LedgerTransactionDialog({
             Include it in reports without posting its balance effect again.
           </label>
         </details>
-        <Field
+        {(!inline || initial || draft.kind === "adjustment") && <Field
           label={
             draft.kind === "adjustment"
               ? "Adjustment reason (required)"
@@ -641,8 +666,8 @@ export function LedgerTransactionDialog({
             value={draft.reason ?? ""}
             onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
           />
-        </Field>
-        <div className="rounded-xl border border-[#E7DDD0] p-3 text-sm">
+        </Field>}
+        <div className={inline ? "text-base" : "rounded-xl border border-[#E7DDD0] p-3 text-sm"}>
           {draft.receiptUrl && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 break-all text-[#6E6358]">
@@ -660,18 +685,20 @@ export function LedgerTransactionDialog({
               </button>
             </div>
           )}
-          <label className="flex flex-wrap items-center gap-2 font-semibold text-[#5C5248]">
+          <div role="button" tabIndex={receiptReady&&!busy?0:-1} aria-label="Choose a receipt file" aria-disabled={!receiptReady||busy} onClick={()=>{if(receiptReady&&!busy)receiptInput.current?.click();}} onKeyDown={e=>{if((e.key==="Enter"||e.key===" ")&&receiptReady&&!busy){e.preventDefault();receiptInput.current?.click();}}} onDragOver={e=>{e.preventDefault();setDragActive(true);}} onDragLeave={()=>setDragActive(false)} onDrop={e=>{e.preventDefault();setDragActive(false);if(receiptReady&&!busy)setFile(e.dataTransfer.files[0]??null);}} className={`flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 ${dragActive?"border-[#D95D39] bg-[#FBECE7]":"border-[#DFD5C6] bg-[#FAF7F2]/60"}`}>
+          <span className="flex items-center gap-2 font-semibold text-[#5C5248]">
             <FileUp className="h-4 w-4" />
             Attach / replace receipt
+          </span><span className="rounded-lg border border-[#E7DDD0] bg-white px-3 py-2 text-base font-semibold">Browse</span></div>
             <input
+              ref={receiptInput}
               aria-label="Transaction receipt"
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
               disabled={busy || !receiptReady}
-              className="max-w-full text-xs"
+              className="hidden"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
-          </label>
           {file && (
             <p className="mt-2 break-all text-xs text-[#6E6358]">
               Selected: {file.name}. The previous link remains in correction
@@ -681,19 +708,19 @@ export function LedgerTransactionDialog({
         </div>
         {error && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primaryClass} disabled={busy}>
+          <button type="submit" className={inline ? "min-h-12 w-full rounded-xl bg-[#D95D39] px-4 py-3 text-base font-semibold text-white shadow-sm hover:bg-[#C7502D] disabled:opacity-50" : primaryClass} disabled={busy || !accounts.length}>
             {busy ? "Saving transaction…" : "Save transaction"}
           </button>
-          <button
+          {(!inline || initial) && <button
             type="button"
             className={secondaryClass}
             disabled={busy}
             onClick={onClose}
           >
             Cancel
-          </button>
+          </button>}
         </div>
       </form>
-    </Dialog>
+    </Container>
   );
 }
