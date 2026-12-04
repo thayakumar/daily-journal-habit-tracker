@@ -1,3 +1,4 @@
+import { financeRevision } from "../legacy-history";
 import { useState } from "react";
 import { Dialog } from "../../workspace/Dialog";
 import {
@@ -92,6 +93,15 @@ export function CycleEditorDialog({
               return;
             }
           }
+          if (
+            editingCycle &&
+            (saved.start !== initialCycle.start ||
+              saved.end !== initialCycle.end) &&
+            !confirm(
+              "Changing cycle dates will detach linked opening/closing snapshots whose dates no longer match. Their actual recorded dates will stay unchanged. Continue?",
+            )
+          )
+            return;
           let shiftedCount = 0;
           let detachedCount = 0;
           update((s) => {
@@ -139,11 +149,11 @@ export function CycleEditorDialog({
                 if (snap.cycleId !== saved.id) return snap;
                 if (snap.phase === "opening" && snap.date !== saved.start) {
                   shiftedCount++;
-                  return { ...snap, date: saved.start };
+                  return { ...snap, cycleId: "", phase: "current" };
                 }
                 if (snap.phase === "closing" && snap.date !== saved.end) {
                   shiftedCount++;
-                  return { ...snap, date: saved.end };
+                  return { ...snap, cycleId: "", phase: "current" };
                 }
                 if (
                   snap.phase === "current" &&
@@ -206,7 +216,7 @@ export function CycleEditorDialog({
             const parts: string[] = [];
             if (shiftedCount)
               parts.push(
-                `shifted ${shiftedCount} opening/closing Portfolio snapshot${shiftedCount === 1 ? "" : "s"} to match the new dates`,
+                `detached ${shiftedCount} opening/closing Portfolio snapshot${shiftedCount === 1 ? "" : "s"} while preserving their recorded dates`,
               );
             if (detachedCount)
               parts.push(
@@ -355,12 +365,27 @@ export function PlanRowDialog({
             return;
           }
           const saved = { ...rowDialog, name: rowDialog.name.trim() };
+          const revision = financeRevision("planning", "planning", null, null);
           update((s) => {
             const p = s.financePlanning ?? emptyPlanning();
+            const nextPlan = {
+              ...p,
+              commitmentOverrides: saved.id.startsWith("portfolio:")
+                ? [...new Set([...(p.commitmentOverrides ?? []), saved.id])]
+                : p.commitmentOverrides,
+              rows: [...p.rows.filter((r) => r.id !== saved.id), saved],
+            };
             return {
               ...s,
+              financeLegacyHistory: [
+                ...(s.financeLegacyHistory ?? []),
+                { ...revision, before: p, after: nextPlan },
+              ],
               financePlanning: {
                 ...p,
+                commitmentOverrides: saved.id.startsWith("portfolio:")
+                  ? [...new Set([...(p.commitmentOverrides ?? []), saved.id])]
+                  : p.commitmentOverrides,
                 rows: [...p.rows.filter((r) => r.id !== saved.id), saved],
               },
             };

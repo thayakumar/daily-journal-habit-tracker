@@ -1,3 +1,8 @@
+import type { FinanceLegacyRevision } from "../finance/legacy-history.ts";
+import {
+  isFinanceLedger,
+  type FinanceLedger,
+} from "../finance/ledger/model.ts";
 import {
   emptySkincare,
   isSkincare,
@@ -172,6 +177,9 @@ export interface Workspace {
   skincare?: SkincareData;
   vehicles?: Vehicle[];
   vehicleServices?: VehicleService[];
+  financeLegacyHistory?: FinanceLegacyRevision[];
+  financeIgnoredImports?: string[];
+  financeLedger?: FinanceLedger;
   financePortfolio?: FinancePortfolio;
   financePlanning?: FinancePlanning;
   financeExpenses?: FinanceExpense[];
@@ -288,6 +296,22 @@ export function isWorkspace(value: unknown): value is Workspace {
   const p = value.prayer,
     f = value.fitness;
   return (
+    (value.financeIgnoredImports === undefined ||
+      (Array.isArray(value.financeIgnoredImports) &&
+        value.financeIgnoredImports.every(text))) &&
+    (value.financeLegacyHistory === undefined ||
+      records(
+        value.financeLegacyHistory,
+        (r) =>
+          text(r.id) &&
+          text(r.at) &&
+          ["expense", "portfolio", "planning"].includes(String(r.section)) &&
+          text(r.entityId) &&
+          "before" in r &&
+          "after" in r,
+      )) &&
+    (value.financeLedger === undefined ||
+      isFinanceLedger(value.financeLedger)) &&
     (value.skincare === undefined || isSkincare(value.skincare)) &&
     validVehicles(
       value.vehicles === undefined ? [] : value.vehicles,
@@ -374,7 +398,8 @@ export function isWorkspace(value: unknown): value is Workspace {
       value.items,
       (r) =>
         text(r.id) &&
-        (r.priority === undefined || (Number.isInteger(r.priority) && Number(r.priority) >= 1)) &&
+        (r.priority === undefined ||
+          (Number.isInteger(r.priority) && Number(r.priority) >= 1)) &&
         ["work", "personal", "grocery", "wishlist", "watch", "goal"].includes(
           String(r.kind),
         ) &&
@@ -502,7 +527,11 @@ export function readJournal(): JournalSnapshot | null {
 export function diagnoseWorkspace(value: unknown): string[] {
   if (!object(value)) return ["root"];
   const issues: string[] = [];
-  if (value.version !== 1 || !Number.isFinite(value.updatedAt) || !text(value.name))
+  if (
+    value.version !== 1 ||
+    !Number.isFinite(value.updatedAt) ||
+    !text(value.name)
+  )
     issues.push("metadata");
   if (value.skincare !== undefined && !isSkincare(value.skincare))
     issues.push("skincare");
@@ -513,7 +542,35 @@ export function diagnoseWorkspace(value: unknown): string[] {
     )
   )
     issues.push("vehicles");
-  if (value.financePlanning !== undefined && !isFinancePlanning(value.financePlanning))
+  if (
+    value.financeLegacyHistory !== undefined &&
+    !records(
+      value.financeLegacyHistory,
+      (r) =>
+        text(r.id) &&
+        text(r.at) &&
+        ["expense", "portfolio", "planning"].includes(String(r.section)) &&
+        text(r.entityId) &&
+        "before" in r &&
+        "after" in r,
+    )
+  )
+    issues.push("financeLegacyHistory");
+  if (
+    value.financeIgnoredImports !== undefined &&
+    (!Array.isArray(value.financeIgnoredImports) ||
+      value.financeIgnoredImports.some((v) => typeof v !== "string"))
+  )
+    issues.push("financeIgnoredImports");
+  if (
+    value.financeLedger !== undefined &&
+    !isFinanceLedger(value.financeLedger)
+  )
+    issues.push("financeLedger");
+  if (
+    value.financePlanning !== undefined &&
+    !isFinancePlanning(value.financePlanning)
+  )
     issues.push("financePlanning");
   if (
     value.financePortfolio !== undefined &&
@@ -573,9 +630,16 @@ export function diagnoseWorkspace(value: unknown): string[] {
 export function repairWorkspace(
   value: unknown,
 ): { workspace: Workspace; warnings: string[] } | null {
-  if (!object(value) || value.version !== 1 || !Number.isFinite(value.updatedAt))
+  if (
+    !object(value) ||
+    value.version !== 1 ||
+    !Number.isFinite(value.updatedAt)
+  )
     return null;
   if (isWorkspace(value)) return { workspace: value, warnings: [] };
+  // Finance is never repaired by deleting records or replacing a collection with zeroes.
+  if (diagnoseWorkspace(value).some((issue) => issue.startsWith("finance")))
+    return null;
   const warnings: string[] = [];
   const base = createWorkspace();
   const candidate = structuredClone(value) as Record<string, unknown>;
@@ -588,7 +652,8 @@ export function repairWorkspace(
       (r) =>
         object(r) &&
         text(r.id) &&
-        (r.priority === undefined || (Number.isInteger(r.priority) && Number(r.priority) >= 1)) &&
+        (r.priority === undefined ||
+          (Number.isInteger(r.priority) && Number(r.priority) >= 1)) &&
         ["work", "personal", "grocery", "wishlist", "watch", "goal"].includes(
           String(r.kind),
         ) &&
@@ -620,7 +685,9 @@ export function repairWorkspace(
             !!v.name.trim(),
         )
       : [];
-    const vehicleIds = new Set(cleanVehicles.map((v) => String((v as Record<string, unknown>).id)));
+    const vehicleIds = new Set(
+      cleanVehicles.map((v) => String((v as Record<string, unknown>).id)),
+    );
     const cleanServices = Array.isArray(candidate.vehicleServices)
       ? candidate.vehicleServices.filter(
           (s) =>
@@ -631,8 +698,12 @@ export function repairWorkspace(
             date(s.date),
         )
       : [];
-    candidate.vehicles = validVehicles(cleanVehicles, cleanServices) ? cleanVehicles : [];
-    candidate.vehicleServices = validVehicles(cleanVehicles, cleanServices) ? cleanServices : [];
+    candidate.vehicles = validVehicles(cleanVehicles, cleanServices)
+      ? cleanVehicles
+      : [];
+    candidate.vehicleServices = validVehicles(cleanVehicles, cleanServices)
+      ? cleanServices
+      : [];
     warnings.push("vehicles");
   }
   if (candidate.skincare !== undefined && !isSkincare(candidate.skincare)) {
@@ -713,6 +784,43 @@ export function readWorkspace(): Workspace {
       localStorage.getItem(WORKSPACE_KEY) || "null",
     );
     if (isWorkspace(data)) return data;
+    if (
+      object(data) &&
+      diagnoseWorkspace(data).some((issue) => issue.startsWith("finance"))
+    ) {
+      try {
+        localStorage.setItem(
+          "personal-workspace.finance-recovery.v1",
+          JSON.stringify(data),
+        );
+      } catch {
+        /* Preserve the original finance object even when recovery storage is full. */
+      }
+      const nonFinance = repairWorkspace({
+        ...data,
+        financePortfolio: emptyPortfolio(),
+        financePlanning: { defaultStartDay: 27, cycles: [], rows: [] },
+        financeExpenses: [],
+        financeLedger: undefined,
+        financeIgnoredImports: undefined,
+        financeLegacyHistory: undefined,
+      });
+      if (nonFinance) {
+        const finance = Object.fromEntries(
+          [
+            "financePortfolio",
+            "financePlanning",
+            "financeExpenses",
+            "financeLedger",
+            "financeIgnoredImports",
+            "financeLegacyHistory",
+          ]
+            .filter((key) => key in data)
+            .map((key) => [key, data[key]]),
+        );
+        return { ...nonFinance.workspace, ...finance } as Workspace;
+      }
+    }
     const repaired = repairWorkspace(data);
     if (repaired) return repaired.workspace;
   } catch {

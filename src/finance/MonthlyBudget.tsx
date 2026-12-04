@@ -1,3 +1,6 @@
+import { financeRevision } from "./legacy-history";
+import { ledgerSummary, ledgerCategoryTotals } from "./ledger/calculations";
+import { Metric, Notice } from "./ledger/LedgerPrimitives";
 import { useMemo, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import {
@@ -72,7 +75,8 @@ export function MonthlyBudget({
     [plan.rows, selectedId],
   );
   const summary = useMemo(
-    () => (cycle ? summarizeCycle(plan, data.financeExpenses ?? [], cycle) : null),
+    () =>
+      cycle ? summarizeCycle(plan, data.financeExpenses ?? [], cycle) : null,
     [cycle, plan, data.financeExpenses],
   );
   const budgetById = useMemo(
@@ -107,11 +111,27 @@ export function MonthlyBudget({
   }
 
   function removeRow(row: FinancePlanRow) {
+    const revision = financeRevision("planning", "planning", plan, {
+      ...plan,
+      rows: plan.rows.filter((r) => r.id !== row.id),
+      commitmentOverrides: row.id.startsWith("portfolio:")
+        ? [...new Set([...(plan.commitmentOverrides ?? []), row.id])]
+        : plan.commitmentOverrides,
+    });
     if (confirm(`Remove ${row.name} from this cycle?`))
       update((s) => ({
         ...s,
+        financeLegacyHistory: [...(s.financeLegacyHistory ?? []), revision],
         financePlanning: {
           ...(s.financePlanning ?? emptyPlanning()),
+          commitmentOverrides: row.id.startsWith("portfolio:")
+            ? [
+                ...new Set([
+                  ...(s.financePlanning?.commitmentOverrides ?? []),
+                  row.id,
+                ]),
+              ]
+            : s.financePlanning?.commitmentOverrides,
           rows: (s.financePlanning?.rows ?? []).filter((r) => r.id !== row.id),
         },
       }));
@@ -151,6 +171,48 @@ export function MonthlyBudget({
               <Plus className="h-3.5 w-3.5" />
               New cycle
             </button>
+            {cycle && (
+              <button
+                className={secondaryClass}
+                onClick={() => {
+                  const p = data.financePortfolio;
+                  const used =
+                    plan.rows.some((r) => r.cycleId === cycle.id) ||
+                    (data.financeExpenses ?? []).some(
+                      (e) => e.date >= cycle.start && e.date <= cycle.end,
+                    ) ||
+                    p?.snapshots.some((r) => r.cycleId === cycle.id) ||
+                    p?.debtSnapshots.some((r) => r.cycleId === cycle.id) ||
+                    p?.flows.some((r) => r.cycleId === cycle.id) ||
+                    data.financeLedger?.budgets.some(
+                      (b) => b.cycleId === cycle.id,
+                    ) ||
+                    data.financeLedger?.occurrences.some(
+                      (o) => o.cycleId === cycle.id,
+                    );
+                  if (used) {
+                    setCycleNotice(
+                      "This cycle has records. Keep it to preserve its financial history.",
+                    );
+                    return;
+                  }
+                  if (confirm("Delete this empty salary cycle?")) {
+                    update((s) => ({
+                      ...s,
+                      financePlanning: {
+                        ...(s.financePlanning ?? emptyPlanning()),
+                        cycles: (s.financePlanning?.cycles ?? []).filter(
+                          (c) => c.id !== cycle.id,
+                        ),
+                      },
+                    }));
+                    onSelect("");
+                  }
+                }}
+              >
+                Delete empty cycle
+              </button>
+            )}
           </div>
         </div>
 
@@ -222,15 +284,53 @@ export function MonthlyBudget({
 
       {cycle && summary && (
         <>
+          {data.financeLedger && (
+            <div className="space-y-3">
+              <Notice>
+                Actual totals below come from Transactions. The older budget
+                figures are forecasts and legacy expense reports; they do not
+                include new ledger entries. A planned commitment is not deducted
+                again from actual spending.
+              </Notice>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(() => {
+                  const actual = ledgerSummary(
+                    data.financeLedger,
+                    cycle.start,
+                    cycle.end,
+                  );
+                  return (
+                    <>
+                      <Metric
+                        title="Actual ledger income"
+                        value={actual.incomeMinor}
+                        help="Posted salary, hibah and other external credits."
+                      />
+                      <Metric
+                        title="Actual ledger spending"
+                        value={actual.spendingMinor}
+                        help="Personal purchases and fees less refunds; principal and own transfers excluded."
+                      />
+                      <Metric
+                        title="Actual income less spending"
+                        value={actual.surplusMinor}
+                        help="Income minus actual spending, without subtracting planned commitments again."
+                      />
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
           {/* Joined 2x3 Cashflow & Savings Bento Strips */}
           <div className="grid gap-3 xl:grid-cols-2">
             {(
               [
                 [
                   {
-                    label: "Income",
+                    label: "Planned income",
                     value: summary.income,
-                    hint: "Cycle income",
+                    hint: "Forecast, not deposits",
                     semantic: false,
                   },
                   {
@@ -240,7 +340,7 @@ export function MonthlyBudget({
                     semantic: false,
                   },
                   {
-                    label: "Expenses",
+                    label: "Legacy expenses",
                     value: summary.spent,
                     hint: `${summary.transactions.length} txns`,
                     semantic: false,
@@ -256,7 +356,7 @@ export function MonthlyBudget({
                   {
                     label: "Surplus",
                     value: summary.surplus,
-                    hint: "Actual surplus",
+                    hint: "Legacy estimate, not bank balance",
                     semantic: true,
                   },
                   {
@@ -306,8 +406,22 @@ export function MonthlyBudget({
           </div>
           <CategoryDonutChart
             month={cycle.month}
-            spent={summary.spent}
-            categories={summary.categories}
+            source={data.financeLedger ? "ledger" : "legacy"}
+            spent={
+              data.financeLedger
+                ? ledgerSummary(data.financeLedger, cycle.start, cycle.end)
+                    .spendingMinor / 100
+                : summary.spent
+            }
+            categories={
+              data.financeLedger
+                ? ledgerCategoryTotals(
+                    data.financeLedger,
+                    cycle.start,
+                    cycle.end,
+                  )
+                : summary.categories
+            }
           />
           <div className="grid min-w-0 items-start gap-5 xl:grid-cols-2">
             {(["income", "commitment", "budget", "balance"] as const).map(

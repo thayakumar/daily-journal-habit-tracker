@@ -74,6 +74,7 @@ export function featuresPayload(env: WorkerEnv) {
     vocabulary: true,
     finance: true,
     financePlanning: true,
+    financeLedger: true,
     financePortfolio: true,
     portfolioTimeline: true,
     vehicles: true,

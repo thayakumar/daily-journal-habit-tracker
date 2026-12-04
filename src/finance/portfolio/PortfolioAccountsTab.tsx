@@ -223,7 +223,7 @@ export function PortfolioAccountsTab({
                     <td className="max-w-48 break-words py-3 pr-3">
                       {accountNameById.get(s.accountId)}
                     </td>
-                    <td className="capitalize">{s.phase}</td>
+                    <td className="capitalize">{s.phase}{s.supersededBy&&<span className="block text-xs text-[#8C8073]">Original observation · superseded</span>}</td>
                     <td>{s.date}</td>
                     <td className="text-right">{money(s.value)}</td>
                     <td>{renderAction("snapshots", s)}</td>

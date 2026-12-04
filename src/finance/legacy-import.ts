@@ -49,25 +49,14 @@ const equivalentName = (kind: string, a: string, b: string) => {
 const numeric = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
 export function parseLegacyTab(tab: LegacyTab): LegacyMonth | null {
-  const match = tab.name.match(/^(Feb|March|APR|May|Jun|Jul|Aug|Oct|Nov) 26$/i);
-  if (!match) return null;
-  const m = (
-    {
-      feb: 2,
-      march: 3,
-      apr: 4,
-      may: 5,
-      jun: 6,
-      jul: 7,
-      aug: 8,
-      oct: 10,
-      nov: 11,
-    } as Record<string, number>
-  )[match[1].toLowerCase()];
+  const match=tab.name.trim().match(/^(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{2}|20\d{2})$/i);
+  if(!match)return null;
+  const m=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(match[1].slice(0,3).toLowerCase())+1;
+  const year=match[2].length===2?2000+Number(match[2]):Number(match[2]);
   const result: LegacyMonth = {
     name: tab.name,
     sheetId: tab.sheetId,
-    month: `2026-${String(m).padStart(2, "0")}`,
+    month: `${year}-${String(m).padStart(2, "0")}`,
     income: [],
     commitments: [],
     budgets: [],
@@ -124,7 +113,7 @@ export function parseLegacyTab(tab: LegacyTab): LegacyMonth | null {
           ? new Date((Math.floor(v) - 25569) * 86400000)
               .toISOString()
               .slice(0, 10)
-          : statementDate(str(v), 2026);
+          : statementDate(str(v), year);
     }
     if (!date) {
       result.undated++;
@@ -283,7 +272,10 @@ export function migrateLegacy(
         report.excludedDates++;
         continue;
       }
-      const id = `${prefix}${source.sheetId}:expense:${e.row}`;
+      // Source row numbers move when a spreadsheet row is inserted or sorted.
+      const signature=encodeURIComponent(JSON.stringify([e.date,e.item.trim().toLowerCase(),Math.round(e.amount*100)]));
+      const id = `${prefix}${source.sheetId}:expense:v2:${signature}`;
+      if(next.financeIgnoredImports?.includes(id)){report.duplicates++;continue;}
       if (
         next.financeExpenses.some(
           (x) =>
@@ -392,9 +384,8 @@ export function defaultLegacyChoices(
         : cycleDates(m.month, w.financePlanning?.defaultStartDay ?? 27)),
       balanceDate: "",
       expenseDates: {},
-      includeCommitments: !m.expenses.some((e) =>
-        /^(Loan|Subscription|Mom)$/i.test(e.category),
-      ),
+      // Plans are expectations. One recorded payment must never hide every other commitment.
+      includeCommitments: true,
     };
   });
 }

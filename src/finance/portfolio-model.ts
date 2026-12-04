@@ -17,8 +17,10 @@ export interface PortfolioAccount {
   costBasis: number;
   planName: string;
   trackingFrom: string;
+  closedOn?: string;
 }
 export interface PortfolioSnapshot {
+  supersededBy?: string;
   id: string;
   accountId: string;
   cycleId: string;
@@ -53,6 +55,7 @@ export interface PortfolioLoan {
   startDate: string;
 }
 export interface DebtSnapshot {
+  supersededBy?: string;
   id: string;
   loanId: string;
   cycleId: string;
@@ -136,6 +139,7 @@ const fields = {
     "costBasis",
     "planName",
     "trackingFrom",
+    "closedOn",
   ],
   snapshots: [
     "id",
@@ -147,6 +151,7 @@ const fields = {
     "units",
     "price",
     "updatedAt",
+    "supersededBy",
   ],
   flows: [
     "id",
@@ -179,6 +184,7 @@ const fields = {
     "date",
     "balance",
     "updatedAt",
+    "supersededBy",
   ],
   subscriptions: [
     "id",
@@ -215,7 +221,7 @@ export function isFinancePortfolio(value: unknown): value is FinancePortfolio {
         Object.keys(r).some(
           (k) => !(fields[key] as readonly string[]).includes(k),
         ) ||
-        fields[key].some((k) => !(k in r))
+        fields[key].some((k) => k!=="closedOn" && k!=="supersededBy" && !(k in r))
       )
         return false;
     }
@@ -238,7 +244,7 @@ export function isFinancePortfolio(value: unknown): value is FinancePortfolio {
         safeVaultLink(a.vaultUrl) &&
         num(a.costBasis) &&
         text(a.planName) &&
-        validDate(a.trackingFrom),
+        validDate(a.trackingFrom) && (!a.closedOn || (validDate(a.closedOn) && a.closedOn>=a.trackingFrom && [...p.snapshots].filter(s=>s.accountId===a.id&&s.date<=a.closedOn!).sort((x,y)=>y.date.localeCompare(x.date)||y.updatedAt.localeCompare(x.updatedAt))[0]?.value===0)),
     )
   )
     return false;
@@ -355,8 +361,8 @@ export function isFinancePortfolio(value: unknown): value is FinancePortfolio {
   )
     return false;
   for (const rows of [
-    p.snapshots.map((s) => [s.accountId, s.cycleId, s.phase, s.date]),
-    p.debtSnapshots.map((s) => [s.loanId, s.cycleId, s.phase, s.date]),
+    p.snapshots.filter(s=>!s.supersededBy).map((s) => [s.accountId, s.cycleId, s.phase, s.date]),
+    p.debtSnapshots.filter(s=>!s.supersededBy).map((s) => [s.loanId, s.cycleId, s.phase, s.date]),
   ])
     if (
       new Set(
@@ -410,16 +416,16 @@ export function latestSnapshot(
   return p.snapshots
     .filter(
       (s) =>
-        s.accountId === accountId &&
+        !s.supersededBy && s.accountId === accountId &&
         (!cycleId || s.cycleId === cycleId) &&
         (!phase || s.phase === phase),
     )
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) ||
+        b.updatedAt.localeCompare(a.updatedAt) ||
         { opening: 0, current: 1, closing: 2 }[b.phase] -
-          { opening: 0, current: 1, closing: 2 }[a.phase] ||
-        b.updatedAt.localeCompare(a.updatedAt),
+          { opening: 0, current: 1, closing: 2 }[a.phase],
     )[0];
 }
 export function latestDebt(
@@ -431,16 +437,16 @@ export function latestDebt(
   return p.debtSnapshots
     .filter(
       (s) =>
-        s.loanId === loanId &&
+        !s.supersededBy && s.loanId === loanId &&
         (!cycleId || s.cycleId === cycleId) &&
         (!phase || s.phase === phase),
     )
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) ||
+        b.updatedAt.localeCompare(a.updatedAt) ||
         { opening: 0, current: 1, closing: 2 }[b.phase] -
-          { opening: 0, current: 1, closing: 2 }[a.phase] ||
-        b.updatedAt.localeCompare(a.updatedAt),
+          { opening: 0, current: 1, closing: 2 }[a.phase],
     )[0];
 }
 export function loanCurrentBalance(p: FinancePortfolio, l: PortfolioLoan) {
@@ -536,8 +542,8 @@ export function loanForecast(
   if (asOfDate && anchor < asOfDate) {
     let guard = 0;
     while (anchor < asOfDate && guard < 1200) {
-      anchor = addMonths(anchor, 1);
       guard++;
+      anchor = addMonths(loan.nextDue, guard);
     }
   }
   return {
@@ -622,9 +628,11 @@ export function goalProgress(
     days = Math.ceil(
       (Date.parse(goal.deadline) - Date.parse(today)) / 86400000,
     ),
-    months = Math.max(1, Math.ceil(days / 30.4375));
+    calendarMonths = Math.max(0,(Number(goal.deadline.slice(0,4))-Number(today.slice(0,4)))*12+Number(goal.deadline.slice(5,7))-Number(today.slice(5,7)));
+  const months=calendarMonths>0&&addMonths(today,calendarMonths)>goal.deadline?calendarMonths-1:calendarMonths;
+  // Contributions occur on monthly anniversaries, beginning next month.
   const required =
-    remaining === 0 ? 0 : days < 0 ? null : roundMoney(remaining / months);
+    remaining === 0 ? 0 : days < 0 || months===0 ? null : Math.ceil(Math.round(remaining*100) / months)/100;
   const completion =
     remaining === 0
       ? today
@@ -644,6 +652,7 @@ export function cycleReconciliation(
   p: FinancePortfolio,
   cycle: FinanceCycle,
   loggedSurplus: number,
+  ledgerMode=false,
 ) {
   const missing: string[] = [];
   let opening = 0,
@@ -654,12 +663,12 @@ export function cycleReconciliation(
     feesAlreadyLogged = 0;
   const trackedAccounts = p.accounts.filter(
     (a) =>
-      a.trackingFrom <= cycle.end ||
-      p.snapshots.some((s) => s.accountId === a.id && s.cycleId === cycle.id),
+      (!a.closedOn || a.closedOn>=cycle.start) && (a.trackingFrom <= cycle.end ||
+      p.snapshots.some((s) => s.accountId === a.id && s.cycleId === cycle.id)),
   );
   for (const a of trackedAccounts) {
     const start = latestSnapshot(p, a.id, cycle.id, "opening"),
-      end = latestSnapshot(p, a.id, cycle.id, "closing");
+      end = latestSnapshot(p, a.id, cycle.id, "closing") ?? (a.closedOn && a.closedOn>=cycle.start && a.closedOn<=cycle.end ? latestSnapshot({...p,snapshots:p.snapshots.filter(s=>s.date<=a.closedOn!)},a.id) : undefined);
     if (!start || !end) {
       missing.push(a.name);
       continue;
@@ -728,7 +737,7 @@ export function cycleReconciliation(
     explained = total([
       loggedSurplus,
       investmentReturn,
-      debtReduction,
+      ledgerMode ? 0 : debtReduction,
       external,
       feesAlreadyLogged,
     ]);
@@ -779,7 +788,7 @@ export function syncPortfolioBalances(
         !(
           r.cycleId === cycleId &&
           r.kind === "balance" &&
-          (r.id === id || (a.planName && r.name === a.planName))
+          (r.id === id || (!r.id.startsWith("portfolio:") && a.planName && r.name === a.planName))
         ),
     );
     rows.push({
@@ -806,7 +815,8 @@ export function syncPortfolioCommitments(
       !(
         r.cycleId === cycle.id &&
         r.kind === "commitment" &&
-        /^portfolio:(loan|subscription):/.test(r.id)
+        /^portfolio:(loan|subscription):/.test(r.id) &&
+        !planning.commitmentOverrides?.includes(r.id)
       ),
   );
   for (const item of [
@@ -827,7 +837,7 @@ export function syncPortfolioCommitments(
         kind: "loan",
         amount:
           current.balance > 0 && !endedBeforeCycle
-            ? l.payment *
+            ? Math.min(forecast?.total ?? current.balance, l.payment *
               (l.startDate > cycle.end
                 ? 0
                 : dueCount(l.nextDue, "monthly", {
@@ -839,7 +849,7 @@ export function syncPortfolioCommitments(
                       forecast.completion < cycle.end
                         ? forecast.completion
                         : cycle.end,
-                  }))
+                  })))
             : 0,
       };
     }),
@@ -860,12 +870,13 @@ export function syncPortfolioCommitments(
     })),
   ]) {
     const id = `portfolio:${item.kind}:${item.id}:${cycle.id}`;
+    if(planning.commitmentOverrides?.includes(id))continue;
     rows = rows.filter(
       (r) =>
         !(
           r.cycleId === cycle.id &&
           r.kind === "commitment" &&
-          (r.id === id || (item.planName && r.name === item.planName))
+          (r.id === id || (!r.id.startsWith("portfolio:") && item.planName && r.name === item.planName))
         ),
     );
     if (item.amount > 0)

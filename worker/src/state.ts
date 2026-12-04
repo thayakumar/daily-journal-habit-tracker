@@ -1,3 +1,5 @@
+import { isJournal, isWorkspace } from "../../src/workspace/model.ts";
+import { isFinanceLedger } from "../../src/finance/ledger/model.ts";
 import type { TursoClient } from "./turso.ts";
 import {
   corsHeaders,
@@ -167,7 +169,7 @@ export async function handleSaveWorkspace(
   db: TursoClient,
   origin: string | null,
 ): Promise<Response> {
-  const data = payload.data;
+  const data = payload.data as Record<string, unknown>;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return jsonResponse(
       { success: false, error: "Invalid workspace payload" },
@@ -176,16 +178,95 @@ export async function handleSaveWorkspace(
     );
   }
   const baseRevision = String(payload.baseRevision || "");
-  const serialized = JSON.stringify(data);
+  const existing = (await readStateRows(db)).get("workspace");
+  const currentRev = existing?.revision ?? "";
+  const previous = existing
+    ? safeJsonParse<Record<string, unknown>>(existing.value, {})
+    : {};
+  // Older clients must not erase finance collections they do not know about.
+  const candidate = { ...data };
+  for (const key of [
+    "financeLegacyHistory",
+    "financeLedger",
+    "financeIgnoredImports",
+    "financeExpenses",
+    "financePlanning",
+    "financePortfolio",
+  ]) {
+    if (!Object.hasOwn(candidate, key) && Object.hasOwn(previous, key))
+      candidate[key] = previous[key];
+  }
+  if (
+    candidate.financeLedger !== undefined &&
+    !isFinanceLedger(candidate.financeLedger)
+  )
+    return jsonResponse(
+      {
+        success: false,
+        error:
+          "Invalid finance ledger. Original financial data has not been changed.",
+      },
+      origin,
+      400,
+    );
+  if (Array.isArray(candidate.financeExpenses))
+    for (const row of candidate.financeExpenses) {
+      const old = Array.isArray(previous.financeExpenses)
+        ? previous.financeExpenses.find(
+            (e: Record<string, unknown>) => e.id === row.id,
+          )
+        : undefined;
+      if (
+        Math.abs(row.amount * 100 - Math.round(row.amount * 100)) > 0.000001 &&
+        (!old || old.amount !== row.amount)
+      )
+        return jsonResponse(
+          {
+            success: false,
+            error:
+              "New cash amounts support no more than two decimal places. Historical values were preserved.",
+          },
+          origin,
+          400,
+        );
+    }
+  if (!isWorkspace(candidate))
+    return jsonResponse(
+      {
+        success: false,
+        error:
+          "Invalid workspace or finance dependencies. Stored data has not changed.",
+      },
+      origin,
+      400,
+    );
+  if (candidate.financeLedger) {
+    const ledger =
+      candidate.financeLedger as import("../../src/finance/ledger/model.ts").FinanceLedger;
+    const p = candidate.financePortfolio as
+      | import("../../src/finance/portfolio-model.ts").FinancePortfolio
+      | undefined;
+    if (
+      ledger.accounts.some(
+        (a) =>
+          (a.portfolioAccountId &&
+            !p?.accounts.some((x) => x.id === a.portfolioAccountId)) ||
+          (a.loanId && !p?.loans.some((x) => x.id === a.loanId)),
+      )
+    )
+      return jsonResponse(
+        {
+          success: false,
+          error:
+            "A linked Portfolio account is missing. Stored finance data has not changed.",
+        },
+        origin,
+        400,
+      );
+  }
+  const serialized = JSON.stringify(candidate);
   const nextRevision = await sha256Hex(serialized);
   const now = Date.now();
-
-  const existing = await db.execute(
-    `SELECT revision FROM kv_state WHERE key = 'workspace'`,
-  );
-  const currentRev = existing.rows[0]?.revision
-    ? String(existing.rows[0].revision)
-    : "";
 
   if (!currentRev) {
     await db.execute(
@@ -199,7 +280,7 @@ export async function handleSaveWorkspace(
     );
   }
 
-  if (baseRevision && baseRevision !== currentRev) {
+  if (baseRevision !== currentRev) {
     return jsonResponse(
       {
         success: false,
@@ -274,6 +355,7 @@ export async function handleLegacyJournalWrite(
 }
 
 export async function handleImportFromSheets(
+  payload: Record<string, unknown>,
   db: TursoClient,
   env: WorkerEnv,
   origin: string | null,
@@ -289,6 +371,25 @@ export async function handleImportFromSheets(
       400,
     );
   }
+  const before = await readStateRows(db);
+  const wsRevision = before.get("workspace")?.revision ?? "",
+    jRevision = before.get("journal")?.revision ?? "";
+  if (
+    typeof payload.workspaceRevision !== "string" ||
+    typeof payload.journalRevision !== "string" ||
+    payload.workspaceRevision !== wsRevision ||
+    payload.journalRevision !== jRevision
+  )
+    return jsonResponse(
+      {
+        success: false,
+        code: "CONFLICT",
+        error:
+          "Import requires current workspace and journal revisions. Reload before importing.",
+      },
+      origin,
+      409,
+    );
   const sep = env.GOOGLE_SCRIPT_URL.includes("?") ? "&" : "?";
   const upstream = await fetchImpl(
     `${env.GOOGLE_SCRIPT_URL}${sep}action=getAll&_ts=${Date.now()}`,
@@ -326,26 +427,134 @@ export async function handleImportFromSheets(
     habits: sheet.habits,
     showTasksColumn: sheet.settings?.showTasksColumn !== "false",
   };
-  const journalRevision = await saveJournalState(db, journal);
-
-  let workspaceRevision = "";
-  if (sheet.workspace && typeof sheet.workspace === "object") {
-    const serialized = JSON.stringify(sheet.workspace);
-    workspaceRevision = await sha256Hex(serialized);
-    await db.execute(
-      `INSERT INTO kv_state (key, value, revision, updated_at)
-       VALUES ('workspace', ?, ?, ?)
-       ON CONFLICT(key) DO UPDATE SET
-         value = excluded.value,
-         revision = excluded.revision,
-         updated_at = excluded.updated_at`,
-      [serialized, workspaceRevision, Date.now()],
+  if (sheet.workspace && !isWorkspace(sheet.workspace))
+    return jsonResponse(
+      {
+        success: false,
+        error: "Source planner is invalid. Nothing was imported.",
+      },
+      origin,
+      400,
+    );
+  const oldWorkspace = before.get("workspace")
+    ? safeJsonParse<Record<string, unknown>>(before.get("workspace")!.value, {})
+    : {};
+  if (sheet.workspace) {
+    for (const key of [
+      "financeLegacyHistory",
+      "financeIgnoredImports",
+    ] as const) {
+      if (sheet.workspace[key] === undefined && oldWorkspace[key] !== undefined)
+        Object.assign(sheet.workspace, { [key]: oldWorkspace[key] });
+    }
+  }
+  // A legacy Sheets export cannot contain the new ledger. Preserve it explicitly.
+  if (sheet.workspace && oldWorkspace.financeLedger !== undefined) {
+    if (!isFinanceLedger(oldWorkspace.financeLedger))
+      return jsonResponse(
+        {
+          success: false,
+          error: "Existing finance data needs recovery before import.",
+        },
+        origin,
+        400,
+      );
+    sheet.workspace.financeLedger = oldWorkspace.financeLedger;
+    if (
+      oldWorkspace.financeLedger.accounts.length ||
+      oldWorkspace.financeLedger.history.length
+    ) {
+      for (const key of [
+        "financePortfolio",
+        "financePlanning",
+        "financeExpenses",
+      ] as const) {
+        if (oldWorkspace[key] !== undefined)
+          Object.assign(sheet.workspace, { [key]: oldWorkspace[key] });
+      }
+    }
+  }
+  if (sheet.workspace && !isWorkspace(sheet.workspace))
+    return jsonResponse(
+      {
+        success: false,
+        error:
+          "The source replacement would break existing finance references. Use the reviewed historical budget importer instead.",
+      },
+      origin,
+      400,
+    );
+  if (
+    !isJournal({
+      rows: journal.entries,
+      habits: journal.habits,
+      showTasksColumn: journal.showTasksColumn,
+    })
+  )
+    return jsonResponse(
+      {
+        success: false,
+        error: "Source journal is invalid. Nothing was imported.",
+      },
+      origin,
+      400,
+    );
+  const journalSerialized = JSON.stringify(journal),
+    journalRevision = await sha256Hex(journalSerialized);
+  const workspaceSerialized = sheet.workspace
+    ? JSON.stringify(sheet.workspace)
+    : null;
+  const workspaceRevision = workspaceSerialized
+    ? await sha256Hex(workspaceSerialized)
+    : wsRevision;
+  const backupId = `pre-import:${crypto.randomUUID()}`,
+    now = Date.now();
+  const backup = JSON.stringify({
+    workspace: oldWorkspace,
+    journal: before.get("journal")
+      ? safeJsonParse(before.get("journal")!.value, null)
+      : null,
+  });
+  const guardSql = `INSERT INTO kv_state(key,value,revision,updated_at) VALUES ('import-guard', CASE WHEN COALESCE((SELECT revision FROM kv_state WHERE key='workspace'),'')=? AND COALESCE((SELECT revision FROM kv_state WHERE key='journal'),'')=? THEN '{}' ELSE NULL END,'guard',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`;
+  const statements = [
+    { sql: guardSql, args: [wsRevision, jRevision, now] },
+    {
+      sql: "INSERT INTO kv_state(key,value,revision,updated_at) VALUES (?,?,?,?)",
+      args: [backupId, backup, await sha256Hex(backup), now],
+    },
+    {
+      sql: `INSERT INTO kv_state (key,value,revision,updated_at) VALUES ('journal',?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision,updated_at=excluded.updated_at`,
+      args: [journalSerialized, journalRevision, now],
+    },
+    ...(workspaceSerialized
+      ? [
+          {
+            sql: `INSERT INTO kv_state (key,value,revision,updated_at) VALUES ('workspace',?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision,updated_at=excluded.updated_at`,
+            args: [workspaceSerialized, workspaceRevision, now],
+          },
+        ]
+      : []),
+    { sql: "DELETE FROM kv_state WHERE key='import-guard'" },
+  ];
+  try {
+    await db.transaction(statements);
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        code: "CONFLICT",
+        error:
+          "Import was rolled back. Data may have changed; reload and retry.",
+      },
+      origin,
+      409,
     );
   }
 
   return jsonResponse(
     {
       success: true,
+      backupId,
       imported: {
         habits: journal.habits.length,
         entries: journal.entries.length,
@@ -353,6 +562,35 @@ export async function handleImportFromSheets(
       },
       workspaceRevision,
       journalRevision,
+    },
+    origin,
+  );
+}
+
+export async function handleImportBackup(
+  id: string,
+  db: TursoClient,
+  origin: string | null,
+): Promise<Response> {
+  if (!/^pre-import:[0-9a-f-]{36}$/.test(id))
+    return jsonResponse(
+      { success: false, error: "Invalid backup ID" },
+      origin,
+      400,
+    );
+  const result = await db.execute("SELECT value FROM kv_state WHERE key=?", [
+    id,
+  ]);
+  if (!result.rows[0])
+    return jsonResponse(
+      { success: false, error: "Backup not found" },
+      origin,
+      404,
+    );
+  return jsonResponse(
+    {
+      success: true,
+      backup: safeJsonParse(result.rows[0].value as string, null),
     },
     origin,
   );

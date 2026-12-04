@@ -110,6 +110,7 @@ try {
       });
   });
   await page.goto(base + "#finance");
+  await page.getByRole('tab',{name:'Legacy expenses',exact:true}).click();
   await page
     .getByRole("button", {
       name: "Edit transaction Original expense",

@@ -16,20 +16,35 @@ export function CategoryDonutChart({
   month,
   spent,
   categories,
+  source = "legacy",
 }: {
+  source?: "ledger" | "legacy";
   month: string;
   spent: number;
   categories: { name: string; amount: number }[];
 }) {
+  const positive = categories.reduce(
+    (sum, c) => sum + Math.max(0, c.amount),
+    0,
+  );
+  const refunds = categories.some((c) => c.amount < 0);
   return (
     <Card
       compact
-      title="Expenses by category"
-      subtitle="Every category in this cycle, updated automatically."
+      title={
+        source === "ledger"
+          ? "Actual spending by category"
+          : "Legacy expense categories"
+      }
+      subtitle={
+        refunds
+          ? "Net category amounts include refunds. Ring shares show positive totals; refund credits appear in the list."
+          : "Every category in this cycle, updated automatically."
+      }
     >
       {!categories.length ? (
         <Empty compact>
-          No expenses in this cycle yet. Add them in Expense Tracker.
+          No expenses in this cycle yet. Add them in Transactions.
         </Empty>
       ) : (
         <div className="grid items-center gap-4 md:grid-cols-[190px_1fr] md:gap-6">
@@ -50,8 +65,8 @@ export function CategoryDonutChart({
             {categories.map((c, i) => {
               const before = categories
                 .slice(0, i)
-                .reduce((n, r) => n + r.amount, 0);
-              const fraction = spent ? c.amount / spent : 0;
+                .reduce((n, r) => n + Math.max(0, r.amount), 0);
+              const fraction = positive ? Math.max(0, c.amount) / positive : 0;
               return (
                 <circle
                   key={c.name}
@@ -63,7 +78,7 @@ export function CategoryDonutChart({
                   stroke={COLORS[i % COLORS.length]}
                   strokeWidth="18"
                   strokeDasharray={`${fraction * 100} ${100 - fraction * 100}`}
-                  strokeDashoffset={spent ? (-before / spent) * 100 : 0}
+                  strokeDashoffset={positive ? (-before / positive) * 100 : 0}
                   transform="rotate(-90 60 60)"
                 >
                   <title>
@@ -80,7 +95,7 @@ export function CategoryDonutChart({
               fontSize="7"
               fontWeight="600"
             >
-              TOTAL SPENT
+              NET SPENDING
             </text>
             <text
               x="60"
@@ -95,9 +110,14 @@ export function CategoryDonutChart({
           </svg>
           <ul aria-label="Category breakdown" className="space-y-2.5">
             {categories.map((c, i) => {
-              const pct = spent ? (c.amount / spent) * 100 : 0;
+              const pct = positive
+                ? (Math.max(0, c.amount) / positive) * 100
+                : 0;
               return (
-                <li key={c.name} className="min-w-0 space-y-1 text-xs sm:text-sm">
+                <li
+                  key={c.name}
+                  className="min-w-0 space-y-1 text-xs sm:text-sm"
+                >
                   <div className="flex items-center gap-2">
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -110,7 +130,7 @@ export function CategoryDonutChart({
                       {money(c.amount)}
                     </span>
                     <span className="w-10 text-right text-[11px] tabular-nums text-[#6E6358]">
-                      {pct.toFixed(0)}%
+                      {c.amount < 0 ? "Refund" : `${pct.toFixed(0)}%`}
                     </span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE8DC]">

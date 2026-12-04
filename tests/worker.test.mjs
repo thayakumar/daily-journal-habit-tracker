@@ -1,3 +1,4 @@
+import {mcpFixture} from "./mcp-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -611,6 +612,10 @@ test("Finance receipt stays readable in Turso if Drive temporarily fails, then o
 test("Worker importFromSheets copies existing Google Sheets workspace and journal into Turso", async () => {
   resetWorkerRuntimeStateForTests();
   const mock = createMockTursoAndDrive();
+  const storage=mcpFixture();
+  const importEnv={...ENV,TURSO_DATABASE_URL:storage.env.TURSO_DATABASE_URL};
+  const driveFetch=mock.fetch;
+  mock.fetch=(url,init)=>String(url).includes("/v2/pipeline")?storage.fetchSql(url,init):driveFetch(url,init);
   const { ctx } = makeCtx();
 
   const w = createWorkspace();
@@ -631,9 +636,9 @@ test("Worker importFromSheets copies existing Google Sheets workspace and journa
     new Request("https://api.test/", {
       method: "POST",
       headers: { Origin: "https://thayakumar.github.io", "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "importFromSheets" }),
+      body: JSON.stringify({ action: "importFromSheets",workspaceRevision:"",journalRevision:"" }),
     }),
-    ENV,
+    importEnv,
     ctx,
     mock.fetch,
   );
@@ -648,7 +653,7 @@ test("Worker importFromSheets copies existing Google Sheets workspace and journa
       new Request("https://api.test/?action=getAll", {
         headers: { Origin: "https://thayakumar.github.io" },
       }),
-      ENV,
+      importEnv,
       ctx,
       mock.fetch,
     )

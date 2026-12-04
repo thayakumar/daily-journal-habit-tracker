@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { Cloud, Download, Upload } from "lucide-react";
 import type { JournalBridge } from "../App";
-import { importFromSheets, isConfigured } from "../lib/sheets-api";
+import {
+  exportFinanceMedia,
+  restoreFinanceMedia,
+  fetchImportBackup,
+  importFromSheets,
+  isConfigured,
+} from "../lib/sheets-api";
 import {
   downloadJson,
   isJournal,
@@ -46,12 +52,15 @@ export function SettingsPanel({
 }) {
   const [message, setMessage] = useState("");
   const [importingSheets, setImportingSheets] = useState(false);
+  const [importBackupId, setImportBackupId] = useState(
+    () => localStorage.getItem("personal-workspace.last-import-backup") ?? "",
+  );
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function restore(file: File) {
     try {
-      if (file.size > 10_000_000)
-        throw new Error("Backup is too large (maximum 10 MB).");
+      if (file.size > 100_000_000)
+        throw new Error("Backup is too large (maximum 100 MB).");
       const backup: unknown = JSON.parse(await file.text());
       if (
         !backup ||
@@ -68,6 +77,15 @@ export function SettingsPanel({
         )
       )
         return;
+      if ("financeMedia" in backup) {
+        if (!Array.isArray(backup.financeMedia))
+          throw Error("Invalid receipt manifest.");
+        if (backup.financeMedia.length) {
+          if (!fastBackend)
+            throw Error("Receipt restore requires the Worker connection.");
+          await restoreFinanceMedia(backup.financeMedia);
+        }
+      }
       // Persist validated records before notifying the mounted journal.
       if (backup.journal) {
         localStorage.setItem(JOURNAL_KEY, JSON.stringify(backup.journal));
@@ -95,6 +113,48 @@ export function SettingsPanel({
     <div className="mx-auto max-w-4xl space-y-4">
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card compact title="Workspace & sync">
+          {importBackupId && (
+            <button
+              type="button"
+              className={secondaryClass}
+              onClick={async () => {
+                try {
+                  downloadJson(
+                    await fetchImportBackup(importBackupId),
+                    "pre-import-backup.json",
+                  );
+                } catch (e) {
+                  setMessage(
+                    e instanceof Error
+                      ? e.message
+                      : "Could not download backup.",
+                  );
+                }
+              }}
+            >
+              Download pre-import backup
+            </button>
+          )}
+          <button
+            type="button"
+            className={secondaryClass}
+            onClick={() => {
+              const raw = localStorage.getItem(
+                "personal-workspace.finance-recovery.v1",
+              );
+              if (!raw) {
+                setMessage("No quarantined finance data on this device.");
+                return;
+              }
+              try {
+                downloadJson(JSON.parse(raw), "finance-recovery.json");
+              } catch {
+                setMessage("Recovery copy could not be read.");
+              }
+            }}
+          >
+            Download quarantined finance data
+          </button>
           <div className="space-y-4">
             <Field label="Workspace name">
               <input
@@ -109,7 +169,10 @@ export function SettingsPanel({
             <div className="flex items-start gap-3 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] p-3.5">
               <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-[#6E6358]" />
               <div className="min-w-0">
-                <p role="status" className="text-xs font-semibold text-[#24201D] sm:text-sm">
+                <p
+                  role="status"
+                  className="text-xs font-semibold text-[#24201D] sm:text-sm"
+                >
                   {status}
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-[#5C5248]">
@@ -145,7 +208,9 @@ export function SettingsPanel({
                       void reloadCloud();
                   }}
                 >
-                  {fastBackend ? "Reload from Turso" : "Load latest Sheet tables"}
+                  {fastBackend
+                    ? "Reload from Turso"
+                    : "Load latest Sheet tables"}
                 </button>
                 {fastBackend && sheetsImportReady && (
                   <button
@@ -155,13 +220,20 @@ export function SettingsPanel({
                     onClick={async () => {
                       if (
                         !confirm(
-                          "Import all existing planner & habit records from Google Sheets into Turso? This replaces the current Turso records with your latest Google Sheet data.",
+                          "Import all existing planner & habit records from Google Sheets into Turso? This replaces the current planner and habit records with your latest Google Sheet data and keeps a pre-import backup. If a transaction ledger is already in use, its finance records are preserved; import historical finance data with Finance’s reviewed migration.",
                         )
                       )
                         return;
                       setImportingSheets(true);
                       try {
                         const res = await importFromSheets();
+                        if (res.backupId) {
+                          localStorage.setItem(
+                            "personal-workspace.last-import-backup",
+                            res.backupId,
+                          );
+                          setImportBackupId(res.backupId);
+                        }
                         await reloadCloud();
                         await journal?.refresh();
                         setMessage(
@@ -197,7 +269,18 @@ export function SettingsPanel({
             <button
               type="button"
               className={primaryClass}
-              onClick={() => {
+              onClick={async () => {
+                let financeMedia: unknown[] | undefined;
+                try {
+                  if (fastBackend) financeMedia = await exportFinanceMedia();
+                } catch (e) {
+                  setMessage(
+                    e instanceof Error
+                      ? e.message
+                      : "Could not export receipts.",
+                  );
+                  return;
+                }
                 const liveJournal = journal
                   ? {
                       rows: journal.rows,
@@ -212,6 +295,7 @@ export function SettingsPanel({
                     exportedAt: new Date().toISOString(),
                     workspace: data,
                     journal: liveJournal,
+                    financeMedia,
                   },
                   `my-space-${localDate()}.json`,
                 );
@@ -251,7 +335,9 @@ export function SettingsPanel({
             </p>
           )}
           <p className="mt-3 text-xs leading-relaxed text-[#6E6358]">
-            Keep a backup before clearing browser data or switching devices. Login Vault has its own encrypted backup inside the Login Vault page.
+            Keep a backup before clearing browser data or switching devices.
+            Login Vault has its own encrypted backup inside the Login Vault
+            page.
           </p>
         </Card>
       </div>
