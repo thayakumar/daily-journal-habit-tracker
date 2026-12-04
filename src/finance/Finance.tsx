@@ -80,7 +80,7 @@ function FinanceRoom({
     </select>
   );
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 [&_select]:text-base">
       <div
         role="tablist"
         aria-label="Finance modules"
@@ -109,7 +109,7 @@ function FinanceRoom({
           </button>
         ))}
       </div>
-      {data.financeReset && (
+      {data.financeReset && view === "settings" && (
         <p
           role="status"
           className="rounded-xl bg-[#EEF5F0] px-4 py-3 text-sm text-[#356651]"
