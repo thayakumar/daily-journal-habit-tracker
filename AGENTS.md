@@ -44,3 +44,5 @@ npm run test:portfolio                   # Playwright E2E: portfolio accounts/lo
 npm run test:responsive                  # Playwright E2E: mobile/tablet/desktop viewports
 node scripts/check-expense-edit.mjs      # Playwright E2E: expense editing & receipts
 ```
+
+11. **Finance settings scope:** Accounts, categories, reconciliation and history only. Do not recreate standalone Scheduled payments or Spending limits editors/review import. Monthly Budget owns bills and allocations; retain historical ledger links for corrections and reversals.

@@ -135,7 +135,7 @@ export function LedgerTransactionDialog({
       c.kind === (draft.kind === "income" ? "income" : "expense"),
   );
   const budgets = ledger.budgets.filter(
-    (b) => !b.archived && b.start <= draft.date && b.end >= draft.date,
+    (b) => (b.id === initial?.budgetId || initial?.allocations?.some(a => a.budgetId === b.id)) || (b.id.startsWith("plan:") && !b.archived && b.start <= draft.date && b.end >= draft.date),
   );
   const isCommitment = ["expense","fee","debt_repayment","shared_expense","asset_purchase"].includes(draft.kind) && categories.find(c => c.id === draft.categoryId)?.name.toLowerCase() === "commitments";
   const Container = inline ? EntryCard : Dialog;
@@ -458,14 +458,14 @@ export function LedgerTransactionDialog({
               { id: "draft", name: "Draft / planned · no balance effect" },
             ]}
           />
-          {(isCommitment || !inline) && <SelectField
-            label={isCommitment ? "Which monthly commitment?" : "Link an expected bill or income (optional)"}
+          {(isCommitment || initial?.occurrenceId) && <SelectField
+            label={isCommitment ? "Which monthly commitment?" : "Recorded bill link"}
             value={draft.occurrenceId ?? ""}
             onChange={(occurrenceId) => { const o=ledger.occurrences.find(o=>o.id===occurrenceId);setDraft({ ...draft, occurrenceId, ...(isCommitment && o ? {description:o.name,budgetId:""}: {}) });if(isCommitment&&o)setAmount(amountInput(occurrenceResult(ledger,o.id).outstandingMinor));}}
             options={ledger.occurrences
               .filter(
                 (o) =>
-                  (isCommitment ? commitmentIds.includes(o.id) && o.state === "scheduled" : o.kind === draft.kind && !["skipped", "cancelled"].includes(o.state)) || o.id === draft.occurrenceId,
+                  (isCommitment && commitmentIds.includes(o.id) && o.state === "scheduled") || o.id === initial?.occurrenceId,
               )
               .map((o) => ({ id: o.id, name: `${o.dueDate} · ${o.name}` }))}
             required={isCommitment}

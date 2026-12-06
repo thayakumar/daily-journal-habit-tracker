@@ -10,9 +10,7 @@ import { uid, localDate } from "../../workspace/model";
 import {
   type FinanceLedger,
   type LedgerAccount,
-  type LedgerBudget,
   type LedgerCategory,
-  type LedgerOccurrence,
   type LedgerCheckpoint,
   parseMoneyMinor,
 } from "./model";
@@ -24,7 +22,7 @@ import {
   amountInput,
 } from "./LedgerPrimitives";
 export type SetupEntity =
-  "account" | "budget" | "category" | "occurrence" | "checkpoint";
+  "account" | "category" | "checkpoint";
 export function LedgerSetupDialog({
   ledger,
   entity,
@@ -38,16 +36,9 @@ export function LedgerSetupDialog({
   onSave: (action: LedgerAction) => void;
   onClose: () => void;
 }) {
-  const existing =
-    entity === "account"
-      ? ledger.accounts.find((r) => r.id === id)
-      : entity === "budget"
-        ? ledger.budgets.find((r) => r.id === id)
-        : entity === "category"
-          ? ledger.categories.find((r) => r.id === id)
-          : entity === "occurrence"
-            ? ledger.occurrences.find((r) => r.id === id)
-            : ledger.checkpoints.find((r) => r.id === id);
+  const existing = entity === "account" ? ledger.accounts.find(r => r.id === id)
+    : entity === "category" ? ledger.categories.find(r => r.id === id)
+    : ledger.checkpoints.find(r => r.id === id);
   const [rowId] = useState(id ?? uid());
   const [name, setName] = useState(
     existing && "name" in existing ? existing.name : "",
@@ -57,44 +48,12 @@ export function LedgerSetupDialog({
       ? existing.kind
       : entity === "account"
         ? "bank"
-        : entity === "budget"
-          ? "daily"
-          : "expense",
+        : "expense",
   );
-  const [start, setStart] = useState(
-    existing && "openingDate" in existing
-      ? existing.openingDate
-      : existing && "start" in existing
-        ? existing.start
-        : existing && "dueDate" in existing
-          ? existing.dueDate
-          : existing && "date" in existing
-            ? existing.date
-            : localDate(),
-  );
-  const [end, setEnd] = useState(
-    existing && "end" in existing ? existing.end : localDate(),
-  );
-  const [amount, setAmount] = useState(
-    existing
-      ? amountInput(
-          "openingMinor" in existing
-            ? existing.openingMinor
-            : "limitMinor" in existing
-              ? existing.limitMinor
-              : "expectedMinor" in existing
-                ? existing.expectedMinor
-                : "observedMinor" in existing
-                  ? existing.observedMinor
-                  : 0,
-        )
-      : "0.00",
-  );
+  const [start, setStart] = useState(existing && "openingDate" in existing ? existing.openingDate : existing && "date" in existing ? existing.date : localDate());
+  const [amount, setAmount] = useState(existing ? amountInput("openingMinor" in existing ? existing.openingMinor : "observedMinor" in existing ? existing.observedMinor : 0) : "");
   const [accountId, setAccountId] = useState(
     existing && "accountId" in existing ? (existing.accountId ?? "") : "",
-  );
-  const [categoryId, setCategoryId] = useState(
-    existing && "categoryId" in existing ? (existing.categoryId ?? "") : "",
   );
   const [cutoff, setCutoff] = useState<string>(
     existing && "openingCutoff" in existing ? existing.openingCutoff : "start",
@@ -104,9 +63,6 @@ export function LedgerSetupDialog({
   );
   const [archived, setArchived] = useState(
     existing && "archived" in existing ? !!existing.archived : false,
-  );
-  const [state, setState] = useState<string>(
-    existing && "state" in existing ? existing.state : "scheduled",
   );
   const [note, setNote] = useState(
     existing && "note" in existing ? (existing.note ?? "") : "",
@@ -139,40 +95,6 @@ export function LedgerSetupDialog({
             kind: kind as LedgerCategory["kind"],
             archived,
           },
-        });
-      if (entity === "budget")
-        onSave({
-          type: "save_budget",
-          budget: {
-            ...existing,
-            id: rowId,
-            name,
-            kind: kind as LedgerBudget["kind"],
-            start,
-            end,
-            limitMinor: parseMoneyMinor(amount),
-            accountIds:
-              existing && "accountIds" in existing ? existing.accountIds : [],
-            categoryIds:
-              existing && "categoryIds" in existing ? existing.categoryIds : [],
-            archived,
-          } as LedgerBudget,
-        });
-      if (entity === "occurrence")
-        onSave({
-          type: "save_occurrence",
-          occurrence: {
-            ...existing,
-            id: rowId,
-            name,
-            kind: kind as LedgerOccurrence["kind"],
-            dueDate: start,
-            expectedMinor: parseMoneyMinor(amount),
-            accountId: accountId || undefined,
-            categoryId: categoryId || undefined,
-            state: state as LedgerOccurrence["state"],
-            note,
-          } as LedgerOccurrence,
         });
       if (entity === "checkpoint")
         onSave({
@@ -224,11 +146,7 @@ export function LedgerSetupDialog({
                   "receivable",
                   "other",
                 ]
-              : entity === "budget"
-                ? ["daily", "oneoff"]
-                : entity === "occurrence"
-                  ? ["expense", "income", "debt_repayment"]
-                  : ["expense", "income"]
+              : ["expense", "income"]
             ).map((id) => ({ id, name: id.replaceAll("_", " ") }))}
           />
         )}
@@ -238,9 +156,7 @@ export function LedgerSetupDialog({
               label={
                 entity === "account"
                   ? "Opening date"
-                  : entity === "occurrence"
-                    ? "Due date"
-                    : "Date"
+                  : "Date"
               }
             >
               <input
@@ -256,11 +172,7 @@ export function LedgerSetupDialog({
               label={
                 entity === "account"
                   ? "Reviewed opening balance (RM)"
-                  : entity === "budget"
-                    ? "Budget limit (RM)"
-                    : entity === "occurrence"
-                      ? "Expected amount (RM)"
-                      : "Statement balance (RM)"
+                  : "Statement balance (RM)"
               }
               value={amount}
               onChange={setAmount}
@@ -294,61 +206,17 @@ export function LedgerSetupDialog({
             </Field>
           </>
         )}
-        {entity === "budget" && (
-          <>
-            <Field label="End date">
-              <input
-                aria-label="End date"
-                className={inputClass}
-                type="date"
-                required
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-              />
-            </Field>
-            <Notice>
-              Choose this budget explicitly when recording spending. It does not
-              depend on which bank paid.
-            </Notice>
-          </>
-        )}
-        {["checkpoint", "occurrence"].includes(entity) && (
+        {entity === "checkpoint" && (
           <SelectField
             label="Account"
             value={accountId}
             onChange={setAccountId}
             options={ledger.accounts}
             required={entity === "checkpoint"}
-            empty={entity === "occurrence" ? "Choose when paid" : "Choose…"}
+            empty="Choose…"
           />
         )}
-        {entity === "occurrence" && (
-          <>
-            <SelectField
-              label="Category"
-              value={categoryId}
-              onChange={setCategoryId}
-              options={ledger.categories.filter(
-                (c) => c.kind === (kind === "income" ? "income" : "expense"),
-              )}
-              required={false}
-            />
-            <SelectField
-              label="Plan state"
-              value={state}
-              onChange={setState}
-              options={["scheduled", "skipped", "cancelled"].map((id) => ({
-                id,
-                name: id,
-              }))}
-            />
-            <Notice>
-              A plan does not move money. Record an actual transaction and link
-              it to this occurrence when paid or received.
-            </Notice>
-          </>
-        )}
-        {["checkpoint", "occurrence"].includes(entity) && (
+        {entity === "checkpoint" && (
           <Field label="Note">
             <textarea
               className={inputClass}
@@ -357,7 +225,7 @@ export function LedgerSetupDialog({
             />
           </Field>
         )}
-        {["category", "budget"].includes(entity) && (
+        {entity === "category" && (
           <label className="flex gap-2 text-base">
             <input
               type="checkbox"

@@ -22,6 +22,10 @@ try {
  assert.equal(await page.getByRole('button',{name:'Accounts',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:/advanced entry/i}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Bulk Upload',exact:true}).evaluate(el=>el.closest('details')===null),true);
+ await page.getByRole('tab',{name:'Finance Settings',exact:true}).click();
+ for(const name of ['Scheduled payments','Spending limits','Add budget','Add planned income / commitment'])assert.equal(await page.getByRole('button',{name,exact:true}).count(),0);
+ await page.getByRole('button',{name:'Categories',exact:true}).click();
+ await page.getByRole('heading',{name:'Finance Settings',exact:true}).waitFor();
  await page.getByRole('tab',{name:'Monthly Budget',exact:true}).click();
  const bills=page.getByRole('table',{name:'Fixed commitments',exact:true});
  await bills.getByRole('columnheader',{name:'Bill amount',exact:true}).waitFor();

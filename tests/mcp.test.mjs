@@ -625,3 +625,26 @@ test("editing/removing older routine history recalculates later undo dependencie
     f.db.close();
   }
 });
+
+test("MCP cannot recreate standalone schedules or limits; monthly bill links still work", async () => {
+  const f=mcpFixture();const w=createWorkspace();
+  w.financePlanning={defaultStartDay:26,cycles:[{id:"dec",month:"2026-12",start:"2026-11-26",end:"2026-12-25"}],rows:[{id:"invoice",cycleId:"dec",kind:"commitment",name:"Internet bill",amount:100,categories:[],liquid:false}]};
+  f.seed(w);const c=await connected(f);
+  try {
+    const snapshot=data(await c.callTool({name:"myspace_read",arguments:{view:"finance_ledger"}}));
+    const revision=snapshot.workspaceRevision;
+    for(const action of [
+      {type:"save_budget",budget:{id:"extra-limit",name:"Extra",start:"2026-12-01",end:"2026-12-31",limitMinor:10000,accountIds:[],categoryIds:[],kind:"daily"}},
+      {type:"save_occurrence",occurrence:{id:"extra-schedule",name:"Extra",kind:"expense",dueDate:"2026-12-01",expectedMinor:10000,state:"scheduled"}},
+    ]) {
+      const result=await c.callTool({name:"myspace_action",arguments:{operation:"finance_ledger",expectedRevision:revision,action}});
+      assert.equal(result.isError,true);assert.match(JSON.stringify(result),/Monthly Budget/);
+    }
+    const {entryLedger}=await import("../src/finance/ledger/entry-plans.ts");
+    const {emptyLedger}=await import("../src/finance/ledger/model.ts");
+    const occurrence=entryLedger(emptyLedger(),w.financePlanning).occurrences[0];
+    data(await c.callTool({name:"myspace_action",arguments:{operation:"finance_ledger",expectedRevision:revision,action:{type:"save_occurrence",occurrence}}}));
+    const after=data(await c.callTool({name:"myspace_read",arguments:{view:"finance_ledger"}}));
+    assert.equal(after.ledger.occurrences.length,1);assert.equal(after.ledger.occurrences[0].id,"plan:invoice");assert.equal(after.ledger.budgets.length,0);
+  } finally {await c.close();f.db.close();}
+});
