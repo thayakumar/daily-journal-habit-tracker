@@ -1,6 +1,7 @@
 import { getApiUrl } from "../lib/sheets-api";
 import { isEnvelope, type VaultEnvelope } from "./crypto";
 export interface VaultInfo {
+  resetId?: string;
   initialized: boolean;
   revision: string;
   salt?: string;
@@ -20,11 +21,12 @@ export async function vaultInfo(): Promise<VaultInfo> {
 }
 export async function readRemoteVault(
   token: string,
+  resetId?: string,
 ): Promise<{ envelope: VaultEnvelope; revision: string }> {
   const data = await checked(
     await fetch(url(), {
       method: "POST",
-      body: JSON.stringify({ action: "read", token }),
+      body: JSON.stringify({ action: "read", token, resetId }),
     }),
   );
   if (!isEnvelope(data.envelope))
@@ -35,6 +37,7 @@ export async function saveRemoteVault(
   envelope: VaultEnvelope,
   token: string,
   expectedRevision: string,
+  resetId?: string,
 ): Promise<string> {
   const data = await checked(
     await fetch(url(), {
@@ -44,6 +47,7 @@ export async function saveRemoteVault(
         envelope,
         token,
         expectedRevision,
+        resetId,
       }),
     }),
   );

@@ -7,6 +7,8 @@ import { mcpFixture } from "../tests/mcp-fixture.mjs";
 import { createWorkspace } from "../src/workspace/model.ts";
 import { deriveVaultKeys,encryptVault,decryptVault } from "../src/vault/crypto.ts";
 import { createHash } from "node:crypto";
+import { resetVault } from "../worker/src/vault-reset.ts";
+import { TursoClient } from "../worker/src/turso.ts";
 const port = 5196,
   base = `http://127.0.0.1:${port}/daily-journal-habit-tracker/`;
 const server = spawn(
@@ -238,6 +240,16 @@ try {
   assert.equal(await late.getByLabel("Existing vault password",{exact:true}).count(),0);
   releaseSave();await late.getByRole("heading",{name:"Late response test",exact:true}).waitFor();
   await lateContext.close();
+  // Reset is operator-authorized and clears stale encrypted device data without the old password.
+  const beforeReset=f.db.prepare("SELECT revision FROM kv_state WHERE key='login-vault'").get().revision;
+  const reset=await resetVault(new TursoClient(f.env.TURSO_DATABASE_URL,"",f.fetchSql),beforeReset);
+  await page.goto(base+"#vault");
+  await page.getByRole("button",{name:"Add login",exact:true}).waitFor();
+  await page.getByText("Your vault is empty. Add your first login.").waitFor();
+  assert.equal(await page.getByLabel("Existing vault password",{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("login-vault.recovery.v1")),null);
+  const resetState=JSON.parse(f.db.prepare("SELECT value FROM kv_state WHERE key='login-vault-reset'").get().value);
+  assert.equal(resetState.id,reset.resetId);
   // A brand-new vault starts without any create/unlock form and survives reload.
   f.db.prepare("DELETE FROM kv_state WHERE key='login-vault'").run();
   const freshContext=await browser.newContext();await freshContext.route("https://vault.test/**",routeApi);
