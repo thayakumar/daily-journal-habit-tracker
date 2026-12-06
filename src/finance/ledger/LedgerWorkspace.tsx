@@ -67,6 +67,7 @@ export function LedgerWorkspace({
   const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
   const budgetSuggestions = Object.fromEntries((data.financePlanning?.rows ?? []).filter(r => r.kind === "budget" && r.cycleId === cycleId).flatMap(r => r.categories.flatMap(name => choices.categories.filter(c => c.kind === "expense" && !c.archived && c.name === name).map(c => [c.id, `plan:${r.id}`]))));
   function saveTransaction(draft: TransactionDraft) {
+    const isEdit=ledger.transactions.some(t=>t.id===draft.id);
     saveBatch([
       ...entryDependencies(ledger, choices, draft),
       ledger.transactions.some(t => t.id === draft.id)
@@ -74,11 +75,12 @@ export function LedgerWorkspace({
         : { type: "create_transaction", draft },
     ]);
     setEdit(undefined);
-    setEntryVersion(v=>v+1);
-    setSavedNotice("Transaction saved. Your history and balances are updated.");
+    if(!isEdit)setEntryVersion(v=>v+1);
+    setSavedNotice(isEdit?"Transaction updated. Your history and balances are updated.":"Transaction saved. Your history and balances are updated.");
   }
   function act(action: LedgerAction) {
     const next = applyLedgerAction(ledger, action);
+    withLedger(data,next); // Validate balance effects before React schedules the update.
     update((s) => {
       if (
         JSON.stringify(s.financeLedger ?? emptyLedger()) !==
@@ -95,6 +97,7 @@ export function LedgerWorkspace({
   }
   function saveBatch(actions: LedgerAction[]) {
     const next = actions.reduce((l, a) => applyLedgerAction(l, a), ledger);
+    withLedger(data,next);
     update((s) => {
       if (
         JSON.stringify(s.financeLedger ?? emptyLedger()) !==
@@ -112,6 +115,13 @@ export function LedgerWorkspace({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save.");
     }
+  }
+  function permanentlyDelete(id:string){
+    const transaction=ledger.transactions.find(t=>t.id===id);if(!transaction)return;
+    if(!window.confirm(`Permanently delete "${transaction.description}" (${moneyMinor(transaction.amountMinor)}) and its app correction history? Balances will be recalculated. This cannot be undone. Original receipt files and downloaded backups are not deleted.`))return;
+    setSavedNotice("");
+    try{act({type:"delete_transaction",id,confirmation:"DELETE_TRANSACTION"});setSavedNotice("Transaction permanently deleted. Balances are updated.");}
+    catch(e){setError(e instanceof Error?e.message:"Could not delete transaction.");}
   }
   function remove(entity: SetupEntity, id: string) {
     if (
@@ -142,9 +152,10 @@ export function LedgerWorkspace({
         {savedNotice && <Notice>{savedNotice}</Notice>}
         {!choices.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
         <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
-          <LedgerTransactionDialog key={`${from}:${to}:${edit?.id??"new"}:${entryVersion}`} inline ledger={choices} initial={edit??undefined} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
-          <LedgerHistory ledger={ledger} start={from} end={to} onSync={onSync} onEdit={draft=>{setEdit(draft);setSavedNotice("");document.getElementById("expense-form-root")?.scrollIntoView({behavior:"smooth",block:"start"});}} onReceipt={url=>setReceipt(receiptPreviewUrl(url))} onReverse={(id,restore)=>run({type:restore?"restore_transaction":"reverse_transaction",id})} />
+          <LedgerTransactionDialog key={`${from}:${to}:${entryVersion}`} inline ledger={choices} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
+          <LedgerHistory ledger={ledger} start={from} end={to} onSync={onSync} onEdit={draft=>{setEdit(draft);setSavedNotice("");}} onReceipt={url=>setReceipt(receiptPreviewUrl(url))} onReverse={(id,restore)=>run({type:restore?"restore_transaction":"reverse_transaction",id})} onDelete={permanentlyDelete} />
         </div>
+        {edit && <LedgerTransactionDialog key={edit.id} inline modal ledger={choices} initial={edit} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)}/>}
       </>}
       {section === "accounts" && (
         <div className="space-y-3">

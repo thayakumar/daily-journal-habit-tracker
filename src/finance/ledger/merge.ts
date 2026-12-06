@@ -1,3 +1,4 @@
+import { purgeDeletedTransactions } from "./permanent-delete.ts";
 import { emptyLedger, type FinanceLedger } from "./model.ts";
 const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -7,12 +8,15 @@ export function mergeLedgers(
   local: FinanceLedger | undefined,
   remote: FinanceLedger | undefined,
 ): FinanceLedger | undefined {
+  const deleted=[...new Set([...(base?.deletedTransactionIds??[]),...(local?.deletedTransactionIds??[]),...(remote?.deletedTransactionIds??[])])];
+  if(deleted.length){base=base&&purgeDeletedTransactions(base,deleted);local=local&&purgeDeletedTransactions(local,deleted);remote=remote&&purgeDeletedTransactions(remote,deleted);}
   if (equal(local, remote)) return local;
   if (equal(base, local)) return remote;
   if (equal(base, remote)) return local;
   if (!local) return remote;
   if (!remote) return local;
   const out = emptyLedger();
+  if(deleted.length)out.deletedTransactionIds=deleted;
   for (const key of [
     "accounts",
     "categories",

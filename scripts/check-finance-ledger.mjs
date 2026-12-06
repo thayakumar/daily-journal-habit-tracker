@@ -125,8 +125,9 @@ try {
   await tx("transfer", "500", "Move savings", "MAE", { to: "Shopee" });
   const row = page.getByRole("row").filter({ hasText: "Laptop" });
   await row.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Transaction amount (RM)").fill("1800");
-  await page
+  const editPopup=page.getByRole("dialog",{name:"Edit transaction",exact:true});
+  await editPopup.getByLabel("Transaction amount (RM)").fill("1800");
+  await editPopup
     .getByRole("button", { name: "Save transaction", exact: true })
     .click();
   await page.getByRole("heading",{name:"New transaction",exact:true}).waitFor();

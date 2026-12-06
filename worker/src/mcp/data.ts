@@ -1,3 +1,4 @@
+import { writePurgedWorkspace } from "../transaction-purge.ts";
 import { resetFinance } from "../finance-reset.ts";
 import { financeResetError } from "../../../src/finance/reset.ts";
 import { financeRevision } from "../../../src/finance/legacy-history.ts";
@@ -433,6 +434,7 @@ export async function act(db: TursoClient, a: Action) {
       );
     journal = stores.has(true);
   }
+  const beforeWrite=structuredClone(s.workspace);
   const current = journal ? s.journalRevision : s.workspaceRevision;
   if (a.expectedRevision !== current)
     throw new ActionError(
@@ -643,7 +645,8 @@ export async function act(db: TursoClient, a: Action) {
   const serialized = JSON.stringify(data);
   const revision = await sha256Hex(serialized);
   const key = journal ? "journal" : "workspace";
-  const result = current
+  const purging=!journal&&s.workspace.financeLedger?.deletedTransactionIds?.some(id=>!beforeWrite.financeLedger?.deletedTransactionIds?.includes(id));
+  const result = purging && current ? await writePurgedWorkspace(db,beforeWrite,s.workspace,current,serialized,revision,Date.now()) : current
     ? await db.execute(
         "UPDATE kv_state SET value = ?, revision = ?, updated_at = ? WHERE key = ? AND revision = ?",
         [serialized, revision, Date.now(), key, current],

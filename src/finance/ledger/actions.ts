@@ -1,3 +1,4 @@
+import { purgeDeletedTransactions } from "./permanent-delete.ts";
 import { validCategoryAppearance } from "./category-style.ts";
 import { ledgerActionSchema } from "./schema.ts";
 import {
@@ -14,6 +15,7 @@ import {
 } from "./model.ts";
 import { accountBalance } from "./calculations.ts";
 export type LedgerAction =
+  | {type:"delete_transaction";id:string;confirmation:"DELETE_TRANSACTION"}
   | { type: "save_account"; account: LedgerAccount }
   | { type: "save_category"; category: LedgerCategory }
   | { type: "save_budget"; budget: LedgerBudget }
@@ -373,7 +375,9 @@ export function applyLedgerAction(
   today = todayMYT(),
 ): FinanceLedger {
   action = ledgerActionSchema.parse(action) as LedgerAction;
-  const ledger = structuredClone(input);
+  let ledger = structuredClone(input);
+  if((action.type==="create_transaction"&&ledger.deletedTransactionIds?.includes(action.draft.id))||(action.type==="edit_transaction"&&ledger.deletedTransactionIds?.includes(action.id)))throw Error("This transaction was permanently deleted and cannot be restored.");
+
   if (
     action.type === "create_transaction" ||
     action.type === "edit_transaction"
@@ -449,6 +453,9 @@ export function applyLedgerAction(
     }
     row.updatedAt = stamp();
     history(ledger, "transaction", row.id, action.type, before, row);
+  } else if (action.type === "delete_transaction") {
+    if(ledger.transactions.some(t=>t.relatedId===action.id))throw Error("Delete the linked refunds or repayments first. No records were changed.");
+    ledger=purgeDeletedTransactions(ledger,[action.id]);
   } else if (action.type === "save_account") {
     const row = action.account;
     if (

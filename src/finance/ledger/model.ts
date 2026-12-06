@@ -159,6 +159,7 @@ export interface LedgerRequest {
   transactionId: string;
 }
 export interface FinanceLedger {
+  deletedTransactionIds?: string[];
   version: 1;
   accounts: LedgerAccount[];
   categories: LedgerCategory[];
@@ -244,6 +245,8 @@ export const moneyMinor = (value: number) =>
 export function isFinanceLedger(value: unknown): value is FinanceLedger {
   if (!value || typeof value !== "object") return false;
   const l = value as FinanceLedger;
+  if(l.deletedTransactionIds!==undefined&&(!Array.isArray(l.deletedTransactionIds)||l.deletedTransactionIds.some(id=>typeof id!=="string"||!id)||new Set(l.deletedTransactionIds).size!==l.deletedTransactionIds.length))return false;
+
   const arrays = [
     "accounts",
     "categories",

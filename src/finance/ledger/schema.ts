@@ -146,6 +146,7 @@ export const ledgerActionSchema = z.discriminatedUnion("type", [
       reason: z.string().max(2000).optional(),
     }),
   ),
+  z.strictObject({type:z.literal("delete_transaction"),id,confirmation:z.literal("DELETE_TRANSACTION")}),
   ...(
     [
       "delete_account",

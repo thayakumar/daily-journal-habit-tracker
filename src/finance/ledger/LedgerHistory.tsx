@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { Search, RefreshCw, FileText, Pencil, RotateCcw, Receipt } from "lucide-react";
+import { Search, RefreshCw, FileText, Pencil, RotateCcw, Receipt, Trash2 } from "lucide-react";
 import type { FinanceLedger, TransactionDraft } from "./model";
 import { moneyMinor } from "./model";
 import { TRANSACTION_NAMES } from "./LedgerTransactionDialog";
 import { categoryAppearance } from "./category-style";
 
-export function LedgerHistory({ ledger, start, end, onEdit, onReverse, onReceipt, onSync }: {
+export function LedgerHistory({ ledger, start, end, onEdit, onReverse, onReceipt, onSync, onDelete }: {
   ledger: FinanceLedger; start: string; end: string;
   onEdit: (draft: TransactionDraft) => void;
   onReverse: (id: string, restore: boolean) => void;
   onReceipt: (url: string) => void;
   onSync?: () => void;
+  onDelete:(id:string)=>void;
 }) {
   const [search,setSearch]=useState("");
   const [category,setCategory]=useState("");
@@ -35,7 +36,7 @@ export function LedgerHistory({ ledger, start, end, onEdit, onReverse, onReceipt
         <td className="hidden px-4 py-4 md:table-cell"><span className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-base font-bold" style={{color,backgroundColor:`${color}18`,borderColor:`${color}40`}}><span aria-hidden="true" className="text-xl">{emoji}</span>{names}</span></td>
         <td className="px-3 py-4 md:px-4"><div className="flex items-start gap-2 md:block"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-2xl md:hidden" style={{backgroundColor:`${color}20`}}>{emoji}</span><div className="min-w-0"><p className="break-words text-lg font-bold text-[#24201D]">{t.description}</p><p className="mt-1 text-base font-semibold text-[#6E6358] md:hidden">{t.date}</p><p className="mt-1 text-base font-bold md:hidden" style={{color}}>{names}</p><p className="mt-1 text-base text-[#6E6358]">{TRANSACTION_NAMES[t.kind]}{t.status!=="posted"?` · ${t.status}`:""}</p><p className="mt-1 break-words text-base font-semibold text-[#6E6358] md:hidden">{[...new Set(t.postings.map(p=>ledger.accounts.find(a=>a.id===p.accountId)?.name??"Account"))].join(" → ")}</p><p className="mt-1 hidden break-words text-base text-[#6E6358] md:block">{t.postings.map(p=>`${ledger.accounts.find(a=>a.id===p.accountId)?.name??"Account"}: ${moneyMinor(p.deltaMinor)}`).join(" · ")}</p></div></div></td>
         <td className={`whitespace-nowrap px-3 py-4 text-lg font-bold tabular-nums ${t.kind==="income"?"text-[#356651]":"text-[#24201D]"}`}>{t.kind==="income"?"+":""}{moneyMinor(t.amountMinor)}</td>
-        <td className="px-3 py-4"><div className="flex flex-wrap justify-end gap-2">{t.receiptUrl&&<button type="button" aria-label="Receipt" onClick={()=>onReceipt(t.receiptUrl!)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#F2C9BC] bg-[#FBECE7] px-3 text-base font-semibold text-[#A83E20]"><FileText className="h-5 w-5" /><span className="hidden lg:inline">View</span></button>}{t.status!=="reversed"&&<button type="button" aria-label="Edit" onClick={()=>onEdit(t.draft)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-300 bg-blue-100 px-3 text-base font-bold text-blue-900 hover:bg-blue-200"><Pencil className="h-4 w-4" /><span className="hidden lg:inline">Edit</span></button>}<button type="button" aria-label={t.status==="reversed"?"Undo reversal":"Reverse"} onClick={()=>onReverse(t.id,t.status==="reversed")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-300 bg-rose-100 px-3 text-base font-bold text-rose-900 hover:bg-rose-200"><RotateCcw className="h-4 w-4" /><span className="hidden lg:inline">{t.status==="reversed"?"Restore":"Reverse"}</span></button></div></td>
+        <td className="px-3 py-4"><div className="flex flex-wrap justify-end gap-2">{t.receiptUrl&&<button type="button" aria-label="Receipt" onClick={()=>onReceipt(t.receiptUrl!)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#F2C9BC] bg-[#FBECE7] px-3 text-base font-semibold text-[#A83E20]"><FileText className="h-5 w-5" /><span className="hidden lg:inline">View</span></button>}{t.status!=="reversed"&&<button type="button" aria-label="Edit" onClick={()=>onEdit(t.draft)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-300 bg-blue-100 px-3 text-base font-bold text-blue-900 hover:bg-blue-200"><Pencil className="h-4 w-4" /><span className="hidden lg:inline">Edit</span></button>}<button type="button" aria-label={t.status==="reversed"?"Undo reversal":"Reverse"} onClick={()=>onReverse(t.id,t.status==="reversed")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-300 bg-rose-100 px-3 text-base font-bold text-rose-900 hover:bg-rose-200"><RotateCcw className="h-4 w-4" /><span className="hidden lg:inline">{t.status==="reversed"?"Restore":"Reverse"}</span></button><button type="button" aria-label="Permanently delete transaction" title="Permanently delete transaction" onClick={()=>onDelete(t.id)} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-700 bg-rose-700 px-3 text-white hover:bg-rose-800"><Trash2 className="h-5 w-5"/></button></div></td>
       </tr>;})}</tbody></table>
     </div>}
   </section>;
