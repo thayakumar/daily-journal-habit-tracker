@@ -28,7 +28,7 @@ My Space is a personal offline-first PWA workspace built with **React 19 + TypeS
 6. **File size discipline:** Keep UI components and modules well below 1,000 lines by splitting tabs, dialogs, and domain logic into focused submodules.
 7. **Finance UX:** Transactions contains one inline form, history, and a visible Bulk Upload button. Keep account/category/budget administration in Finance Settings. Use readable 16px text and per-card info buttons for explanations; avoid persistent instructional banners and technical controls on normal entry forms.
 8. **Login Vault UX:** Remember device access in IndexedDB and open directly to the login list. Do not add manual lock/unlock or inactivity locking. Previously encrypted vaults may need their existing password once to connect a device; preserve those records and the encrypted, revision-checked cloud API.
-9. **Bills:** Fixed commitments holds exact bills, not expected-versus-actual estimates. Preload subscription charges into applicable cycles, keep manually adjusted bills intact, and never overwrite bills with loan forecasts. Payment status follows recorded Transactions; adding a bill does not move bank money.
+9. **Bills:** Fixed commitments holds exact bills, not expected-versus-actual estimates. Preload subscription charges into applicable cycles, keep manually adjusted bills intact, and preload saved loan instalments by payment dates without overwriting bills with loan forecasts. Payment status follows recorded Transactions; adding a bill does not move bank money.
 10. **Numeric fields:** Use NumberInput for editable numbers so blank inputs stay blank and leading zeroes do not accumulate. Avoid prefilled numeric defaults in new forms; preserve real existing values when editing.
 
 ## Common Commands
@@ -52,3 +52,5 @@ node scripts/check-expense-edit.mjs      # Playwright E2E: expense editing & rec
 13. **Cycle ownership:** Only Transactions and Monthly Budget belong to salary cycles. Accounts, loans, subscriptions, goals and goal allocations persist across dates. Default new goal allocations to the selected account’s current unallocated balance; preserve saved amounts on edit. See salary_cycle_audit.md for remaining legacy reporting links.
 
 14. **Category entry UX:** Use the shared CategoryChoice for transaction and budget category selections; preserve category emoji/colour metadata. Label the budget selector Monthly budget category. Transaction form saves are Posted without a status dropdown. Copy previous budget copies only missing budget rows, never actual transactions or bills.
+
+15. **Finance visual hierarchy:** Category names are bold and category settings use compact coloured cards with clear edit/delete actions, not full-width plain rows. Known loan instalments and subscriptions preload current/future bills; keep manual adjustments and closed cycles intact.

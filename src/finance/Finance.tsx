@@ -1,5 +1,6 @@
+import { syncRecurringBills } from "./subscription-bills";
+import { emptyPortfolio } from "./portfolio-model";
 import { useState } from "react";
-import { financeStartsOn } from "./reset";
 import { LedgerWorkspace } from "./ledger/LedgerWorkspace";
 import { MonthlyBudget } from "./MonthlyBudget";
 import { Portfolio } from "./Portfolio";
@@ -55,11 +56,15 @@ function FinanceRoom({
       : (current?.id ?? "");
   const cycle = cycles.find((c) => c.id === selectedId);
   function saveCycle(s: Workspace) {
-    if (!cycle || s.financePlanning?.cycles.some((c) => c.id === cycle.id))
-      return s;
-    const p = s.financePlanning ?? emptyPlanning();
-    if (cycleError(cycle, p.cycles)) return s;
-    return { ...s, financePlanning: { ...p, cycles: [...p.cycles, cycle] } };
+    if(!cycle)return s;
+    const original=s.financePlanning??emptyPlanning();
+    let p=original;
+    if(!p.cycles.some(c=>c.id===cycle.id)){
+      if(cycleError(cycle,p.cycles))return s;
+      p={...p,cycles:[...p.cycles,cycle]};
+    }
+    const next=syncRecurringBills(p,s.financePortfolio??emptyPortfolio(),today);
+    return JSON.stringify(next)===JSON.stringify(original)?s:{...s,financePlanning:next};
   }
   if (initialLoading)
     return <RoomSkeleton label="Loading your finance records…" />;
@@ -109,15 +114,6 @@ function FinanceRoom({
           </button>
         ))}
       </div>
-      {data.financeReset && view === "settings" && (
-        <p
-          role="status"
-          className="rounded-xl bg-[#EEF5F0] px-4 py-3 text-base text-[#356651]"
-        >
-          Finance starts on {financeStartsOn(data)}. Add your current
-          account balances, income and budgets to begin.
-        </p>
-      )}
       {view !== "portfolio" && view !== "settings" && selector}
       {view === "transactions" || view === "settings" ? (
         <LedgerWorkspace

@@ -3,7 +3,7 @@ import {
   type FinancePortfolio,
 } from "./portfolio-model.ts";
 import type { FinancePlanning } from "./planning.ts";
-import { syncSubscriptionBills } from "./subscription-bills.ts";
+import { syncRecurringBills } from "./subscription-bills.ts";
 /** Keep balance projections in sync; fixed commitments are owner-entered bills. */
 export function synchronizePortfolioPlan(
   planning: FinancePlanning,
@@ -19,6 +19,6 @@ export function synchronizePortfolioPlan(
       (p, c) => syncPortfolioBalances(p, after, c.id),
       result,
     );
-  if(changed("subscriptions"))result=syncSubscriptionBills(result,after,today);
+  if(changed("subscriptions")||changed("loans")||changed("debtSnapshots"))result=syncRecurringBills(result,after,today);
   return result;
 }

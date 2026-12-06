@@ -2,7 +2,7 @@ import { CategoryChoice } from "../ledger/CategoryChoice";
 import type { LedgerCategory } from "../ledger/model";
 import { NumberInput } from "../../workspace/NumberInput";
 import { financeRevision } from "../legacy-history";
-import { syncSubscriptionBills } from "../subscription-bills";
+import { syncRecurringBills } from "../subscription-bills";
 import { useState } from "react";
 import { Dialog } from "../../workspace/Dialog";
 import {
@@ -199,7 +199,7 @@ export function CycleEditorDialog({
                 nextPortfolio,
                 saved.id,
               );
-            nextPlan=syncSubscriptionBills(nextPlan,nextPortfolio,today);
+            nextPlan=syncRecurringBills(nextPlan,nextPortfolio,today);
             return {
               ...s,
               financePlanning: nextPlan,
@@ -423,7 +423,7 @@ export function PlanRowDialog({
             <legend className="mb-2 text-base font-medium text-[#62584E]">
               Expense categories
             </legend>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
               {categories.map(name=><CategoryChoice key={name} category={categoryStyles.find(c=>c.name===name&&c.kind==="expense"&&!c.archived)??{name}} multiple selected={selectedCategories.has(name)} onChange={()=>setRowDialog({...rowDialog,categories:selectedCategories.has(name)?rowDialog.categories.filter(c=>c!==name):[...rowDialog.categories,name]})}/>)}
             </div>
           </fieldset>

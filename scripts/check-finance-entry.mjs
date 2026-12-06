@@ -26,6 +26,9 @@ try {
  for(const name of ['Scheduled payments','Spending limits','Add budget','Add planned income / commitment'])assert.equal(await page.getByRole('button',{name,exact:true}).count(),0);
  await page.getByRole('button',{name:'Categories',exact:true}).click();
  await page.getByRole('heading',{name:'Finance Settings',exact:true}).waitFor();
+ for(const width of [390,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`work/quick-finance/category-settings-${width}.png`,fullPage:true});}
+ assert.ok(await page.getByRole('heading',{name:'Market shopping',exact:true}).evaluate(el=>Number(getComputedStyle(el).fontWeight)>=700));
+
  await page.locator('div.rounded-xl.border').filter({hasText:'Market shopping'}).getByRole('button',{name:'Edit / archive',exact:true}).click();
  await page.getByRole('button',{name:'Use emoji 🛒',exact:true}).click();
  await page.getByRole('button',{name:'Colour #7E22CE',exact:true}).click();
@@ -36,6 +39,11 @@ try {
  await bills.getByRole('columnheader',{name:'Bill amount',exact:true}).waitFor();
  assert.equal(await bills.getByRole('columnheader',{name:'Expected payment',exact:true}).count(),0);
  assert.match(await bills.getByRole('row').filter({hasText:'Rent'}).innerText(),/Unpaid/);
+ await page.evaluate(()=>window.setTestFinance(s=>({...s,financePortfolio:{...s.financePortfolio,loans:[...(s.financePortfolio?.loans??[]),{id:'bike',name:'Bike instalment',principal:5000,balance:3000,payment:200,apr:5,rateType:'reducing',asOf:'2026-11-01',nextDue:'2026-12-10',startDate:'2025-01-01',planName:''}]}})));
+ await page.getByRole('tab',{name:'Monthly Budget',exact:true}).click();
+ await bills.getByRole('row').filter({hasText:'Bike instalment'}).waitFor();
+ assert.equal(await bills.getByRole('row').filter({hasText:'Bike instalment'}).count(),1);
+
 
  assert.equal(await page.getByRole('button',{name:'Copy previous budget',exact:true}).isDisabled(),true);
  // Seed a separate earlier cycle to exercise copying without touching production.
@@ -58,6 +66,7 @@ try {
  assert.equal(await entry.getByLabel('Posting status',{exact:true}).count(),0);
  assert.ok(await entry.getByLabel('Transaction type').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
  const category=entry.getByRole('group',{name:'Expense category',exact:true});
+ assert.ok(await category.getByRole('button').first().evaluate(el=>Number(getComputedStyle(el).fontWeight)>=700));
  assert.equal(await category.getByRole('button',{name:'Market shopping',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),budgetColour);
  assert.match(await category.getByRole('button',{name:'Market shopping',exact:true}).innerText(),/🛒/);
 
