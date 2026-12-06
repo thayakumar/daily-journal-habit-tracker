@@ -288,11 +288,8 @@ try {
         .getByRole("button", { name: "Add account", exact: true })
         .click();
       await fill("Name", "QA Cash");
-      await fill("Account reference · last 4 digits only", "9999");
-      await fill(
-        "Password manager item link (HTTPS)",
-        "https://vault.bitwarden.com/#/vault?itemId=qa",
-      );
+      assert.equal(await page.getByLabel("Account reference · last 4 digits only",{exact:true}).count(),0);
+      assert.equal(await page.getByLabel("Password manager item link (HTTPS)",{exact:true}).count(),0);
       await save("account");
       await page
         .getByRole("heading", { name: "QA Cash", exact: true })
