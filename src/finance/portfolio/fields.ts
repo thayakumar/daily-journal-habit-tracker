@@ -254,17 +254,6 @@ export function getPortfolioFields(
       { key: "startDate", label: "Loan start date", type: "date" },
       { key: "asOf", label: "Opening baseline as of", type: "date" },
       { key: "nextDue", label: "Next payment due", type: "date" },
-      {
-        key: "planName",
-        label: "Link an existing monthly commitment",
-        optional: true,
-        options: [
-          { value: "", label: "No existing row to replace" },
-          ...plan.rows
-            .filter((r) => r.cycleId === cycle?.id && r.kind === "commitment")
-            .map((r) => ({ value: r.name, label: r.name })),
-        ],
-      },
     ];
 
   if (entity === "debtSnapshots")
