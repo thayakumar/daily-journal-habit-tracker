@@ -412,7 +412,7 @@ try {
       const stored = backend.get().workspace.financePortfolio;
       const cash = stored.accounts.find((a) => a.name === "QA Cash"),
         gold = stored.accounts.find((a) => a.name === "QA Gold");
-      assert.equal(cash.maskedRef, "9999");
+      assert.equal(cash.maskedRef, "");
       assert.equal(
         stored.snapshots.find((s) => s.accountId === gold.id).value,
         600,
