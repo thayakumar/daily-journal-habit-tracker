@@ -1,3 +1,6 @@
+import { writePurgedWorkspace } from "./transaction-purge.ts";
+import { purgeDeletedTransactions } from "../../src/finance/ledger/permanent-delete.ts";
+import { withLedger } from "../../src/finance/ledger/workspace.ts";
 import { financeResetError, replaceFinance } from "../../src/finance/reset.ts";
 import { isJournal, isWorkspace } from "../../src/workspace/model.ts";
 import { isFinanceLedger } from "../../src/finance/ledger/model.ts";
@@ -225,6 +228,15 @@ export async function handleSaveWorkspace(
       origin,
       400,
     );
+  const oldDeleted=isFinanceLedger(previous.financeLedger)?previous.financeLedger.deletedTransactionIds??[]:[];
+  if(isFinanceLedger(candidate.financeLedger)){
+    if(candidate.financeLedger.transactions.some(t=>oldDeleted.includes(t.id)))return jsonResponse({success:false,code:"CONFLICT",workspaceRevision:currentRev,error:"A transaction was permanently deleted. Reload the current data before saving."},origin);
+    const ids=[...new Set([...oldDeleted,...(candidate.financeLedger.deletedTransactionIds??[])])];
+    if(ids.length){
+      try{Object.assign(candidate,withLedger(candidate as unknown as import("../../src/workspace/model.ts").Workspace,purgeDeletedTransactions(candidate.financeLedger,ids)));}
+      catch(e){return jsonResponse({success:false,error:e instanceof Error?e.message:"Cannot recalculate deleted transaction."},origin,400);}
+    }
+  }
   if (Array.isArray(candidate.financeExpenses))
     for (const row of candidate.financeExpenses) {
       const old = Array.isArray(previous.financeExpenses)
@@ -315,7 +327,8 @@ export async function handleSaveWorkspace(
   }
 
   // Atomic CAS update so simultaneous writes from two devices never silently clobber.
-  const updateRes = await db.execute(
+  const hasNewDeletion=isFinanceLedger(candidate.financeLedger)&&candidate.financeLedger.deletedTransactionIds?.some(id=>!oldDeleted.includes(id));
+  const updateRes = hasNewDeletion ? await writePurgedWorkspace(db,previous as unknown as import("../../src/workspace/model.ts").Workspace,candidate as unknown as import("../../src/workspace/model.ts").Workspace,currentRev,serialized,nextRevision,now) : await db.execute(
     `UPDATE kv_state
      SET value = ?, revision = ?, updated_at = ?
      WHERE key = 'workspace' AND revision = ?`,

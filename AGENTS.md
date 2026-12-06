@@ -56,3 +56,5 @@ node scripts/check-expense-edit.mjs      # Playwright E2E: expense editing & rec
 15. **Finance visual hierarchy:** Category names are bold and category settings use compact coloured cards with clear edit/delete actions, not full-width plain rows. Known loan instalments and subscriptions preload current/future bills; keep manual adjustments and closed cycles intact.
 
 16. **Payment account availability:** Existing Portfolio bank/cash/wallet accounts with dated balances must be available in single and bulk entry. Persist a missing ledger connection atomically with an explicit payment, preserving account identity and recorded baseline; never create duplicate Portfolio accounts just by opening the form.
+
+17. **History corrections:** Edit transactions in a popup while preserving the main entry draft. Permanent deletion requires confirmation, removes transaction/correction/request content and recalculates balances, scrubs internal backup copies, and keeps opaque sync deletion IDs to prevent stale resurrection. Original external receipts/downloaded exports remain separate; never promise forensic erasure.

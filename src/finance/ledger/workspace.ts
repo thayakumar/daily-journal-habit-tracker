@@ -1,3 +1,4 @@
+import { scrubTransactionCopies } from "./permanent-delete.ts";
 import { projectLedgerPeriods } from "./project-periods.ts";
 import { emptyPortfolio } from "../portfolio-model.ts";
 import type { Workspace } from "../../workspace/model.ts";
@@ -210,6 +211,7 @@ export function withLedger(
   }).format(new Date());
   return {
     ...workspace,
+    ...(ledger.deletedTransactionIds?.length?{financeLegacyHistory:scrubTransactionCopies(workspace.financeLegacyHistory??[],ledger.deletedTransactionIds) as Workspace["financeLegacyHistory"]}:{}),
     financeLedger: ledger,
     financePortfolio: projectLedgerPeriods(
       p,

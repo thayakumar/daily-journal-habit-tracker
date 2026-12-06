@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import { FileUp, Plus, Trash2, Tag } from "lucide-react";
 import { EntryCard } from "./EntryCard";
 import { CategoryChoice } from "./CategoryChoice";
@@ -56,6 +56,7 @@ export function LedgerTransactionDialog({
   receiptReady = false,
   financeResetId,
   inline = false,
+  modal = false,
   commitmentIds = [],
   budgetSuggestions = {},
   start,
@@ -68,11 +69,13 @@ export function LedgerTransactionDialog({
   receiptReady?: boolean;
   financeResetId?:string;
   inline?: boolean;
+  modal?: boolean;
   commitmentIds?: string[];
   budgetSuggestions?: Record<string,string>;
   start?: string;
   end?: string;
 }) {
+  const categoryLabelId=useId();
   const [draft, setDraft] = useState<TransactionDraft>(() =>
     initial
       ? { ...initial, requestId: uid() }
@@ -138,7 +141,7 @@ export function LedgerTransactionDialog({
     (b) => (b.id === initial?.budgetId || initial?.allocations?.some(a => a.budgetId === b.id)) || (b.id.startsWith("plan:") && !b.archived && b.start <= draft.date && b.end >= draft.date),
   );
   const isCommitment = ["expense","fee","debt_repayment","shared_expense","asset_purchase"].includes(draft.kind) && categories.find(c => c.id === draft.categoryId)?.name.toLowerCase() === "commitments";
-  const Container = inline ? EntryCard : Dialog;
+  const Container = inline && !modal ? EntryCard : Dialog;
   const categoryRelevant = [
     "income",
     "expense",
@@ -299,7 +302,7 @@ export function LedgerTransactionDialog({
       }}
       wide
     >
-      <form id={inline ? "expense-entry-form" : undefined} onSubmit={(e) => void submit(e)} className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
+      <form id={inline && !modal ? "expense-entry-form" : undefined} onSubmit={(e) => void submit(e)} className="space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">          <SelectField
             label="Transaction type"
@@ -373,7 +376,7 @@ export function LedgerTransactionDialog({
             />
           )}
           {categoryRelevant && !splits.length && (
-            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-3 block text-lg font-bold text-[#332B25]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
+            inline ? <div className="sm:col-span-2"><span id={categoryLabelId} className="mb-3 block text-lg font-bold text-[#332B25]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby={categoryLabelId} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
             <SelectField
               label={
                 draft.kind === "income"

@@ -1,3 +1,4 @@
+import { scrubTransactionCopies } from "../finance/ledger/permanent-delete";
 import { replaceFinance, financeResetError } from "../finance/reset";
 import { mergeLedgers } from "../finance/ledger/merge";
 import { emptySkincare } from "../skincare/model";
@@ -915,6 +916,10 @@ export function useWorkspace() {
     if (!data.updatedAt) return;
     try {
       localStorage.setItem(WORKSPACE_KEY, JSON.stringify(data));
+      const deleted=data.financeLedger?.deletedTransactionIds??[];
+      const recovery=deleted.length?localStorage.getItem("personal-workspace.finance-recovery.v1"):null;
+      if(recovery){try{const saved=JSON.parse(recovery);for(const key of ["financeLedger","financeLegacyHistory","financePortfolio"])if(saved[key])saved[key]=scrubTransactionCopies(saved[key],deleted);localStorage.setItem("personal-workspace.finance-recovery.v1",JSON.stringify(saved));}catch{/* A malformed recovery copy must not interrupt normal sync flags. */}}
+
       if (ready) {
         markUnsupportedPendingFlags(data, support.current);
       }
