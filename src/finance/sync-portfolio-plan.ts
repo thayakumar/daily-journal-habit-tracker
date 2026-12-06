@@ -1,10 +1,10 @@
 import {
   syncPortfolioBalances,
-  syncPortfolioCommitments,
   type FinancePortfolio,
 } from "./portfolio-model.ts";
 import type { FinancePlanning } from "./planning.ts";
-/** UI and MCP use identical dependent updates; unrelated goal edits do not rewrite plans. */
+import { syncSubscriptionBills } from "./subscription-bills.ts";
+/** Keep balance projections in sync; fixed commitments are owner-entered bills. */
 export function synchronizePortfolioPlan(
   planning: FinancePlanning,
   before: FinancePortfolio,
@@ -19,10 +19,6 @@ export function synchronizePortfolioPlan(
       (p, c) => syncPortfolioBalances(p, after, c.id),
       result,
     );
-  if (changed("loans") || changed("debtSnapshots") || changed("subscriptions"))
-    result = result.cycles.reduce(
-      (p, c) => syncPortfolioCommitments(p, after, c, today),
-      result,
-    );
+  if(changed("subscriptions"))result=syncSubscriptionBills(result,after,today);
   return result;
 }

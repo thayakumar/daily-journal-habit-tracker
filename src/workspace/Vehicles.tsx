@@ -1,3 +1,4 @@
+import { NumberInput } from "./NumberInput";
 import { useState } from "react";
 import { Dialog } from "./Dialog";
 import {
@@ -345,7 +346,7 @@ export function Vehicles({
                   }[key]
                 }
               >
-                <input
+                <NumberInput
                   className={inputClass}
                   required={key === "name"}
                   maxLength={500}
@@ -443,7 +444,7 @@ export function Vehicles({
                     }[key]
                   }
                 >
-                  <input
+                  <NumberInput
                     className={inputClass}
                     required={key === "date" || key === "details"}
                     type={
@@ -479,7 +480,7 @@ export function Vehicles({
               />
             </Field>
             <Field label="Next service mileage (km)">
-              <input
+              <NumberInput
                 className={inputClass}
                 type="number"
                 min={0}

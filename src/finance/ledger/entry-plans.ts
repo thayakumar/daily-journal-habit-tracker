@@ -17,7 +17,7 @@ export function entryLedger(ledger: FinanceLedger, plan?: FinancePlanning): Fina
     if (row.kind === "budget" && !result.budgets.some(b => b.id === id))
       result.budgets.push({ id, name: row.name, start: cycle.start, end: cycle.end, limitMinor: parseMoneyMinor(row.amount), accountIds: [], categoryIds: [], kind: "daily", cycleId: cycle.id });
     if (row.kind === "commitment" && !result.occurrences.some(o => o.id === id))
-      result.occurrences.push({ id, name: row.name, kind: "expense", dueDate: cycle.start, expectedMinor: parseMoneyMinor(row.amount), state: "scheduled", cycleId: cycle.id, sourceId: row.id, note: "Monthly Budget commitment. Actual payments are recorded separately." });
+      result.occurrences.push({ id, name: row.name, kind: "expense", dueDate: cycle.start, expectedMinor: parseMoneyMinor(row.amount), state: "scheduled", cycleId: cycle.id, sourceId: row.id, note: "Exact bill amount from Fixed commitments. Payment is recorded once in Transactions." });
     const occurrence = result.occurrences.find(o => o.id === id && o.sourceId === row.id);
     if (row.kind === "commitment" && occurrence) {
       occurrence.name = row.name;

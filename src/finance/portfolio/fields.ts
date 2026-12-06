@@ -124,11 +124,12 @@ export function getPortfolioFields(
       },
       {
         key: "costBasis",
+        optional: true,
         label: "Recorded purchase cost (RM)",
         type: "number",
         min: 0,
         step: "0.01",
-        hint: "Optional reference for gold/investments. Set 0 if not tracked.",
+        hint: "Optional purchase cost; leave blank if not tracked.",
       },
       {
         key: "planName",
@@ -158,6 +159,7 @@ export function getPortfolioFields(
             {
               key: "units",
               label: "Gold quantity (grams)",
+              optional: true,
               type: "number" as const,
               min: 0,
               step: "0.001",
@@ -165,6 +167,7 @@ export function getPortfolioFields(
             {
               key: "price",
               label: "Value per gram (RM)",
+              optional: true,
               type: "number" as const,
               min: 0,
               step: "0.01",
@@ -450,7 +453,7 @@ export function defaultPortfolioDraft(
     goals: {
       id: uid(),
       name: "",
-      target: 1000,
+      target: 0,
       deadline: today,
       monthlyContribution: 0,
     },

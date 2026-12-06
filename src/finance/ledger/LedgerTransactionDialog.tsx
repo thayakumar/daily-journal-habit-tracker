@@ -137,7 +137,7 @@ export function LedgerTransactionDialog({
   const budgets = ledger.budgets.filter(
     (b) => !b.archived && b.start <= draft.date && b.end >= draft.date,
   );
-  const isCommitment = draft.kind === "expense" && categories.find(c => c.id === draft.categoryId)?.name.toLowerCase() === "commitments";
+  const isCommitment = ["expense","fee","debt_repayment","shared_expense","asset_purchase"].includes(draft.kind) && categories.find(c => c.id === draft.categoryId)?.name.toLowerCase() === "commitments";
   const Container = inline ? EntryCard : Dialog;
   const categoryRelevant = [
     "income",
@@ -246,7 +246,7 @@ export function LedgerTransactionDialog({
         feeMinor: ["debt_repayment", "asset_purchase", "asset_sale"].includes(
           draft.kind,
         )
-          ? parseMoneyMinor(fee)
+          ? parseMoneyMinor(fee || "0")
           : undefined,
         assetValueMinor:
           ["asset_purchase", "asset_sale"].includes(draft.kind) &&
@@ -424,6 +424,7 @@ export function LedgerTransactionDialog({
               />
               <MoneyField
                 label="Interest / fees (RM)"
+                required={false}
                 value={fee}
                 onChange={setFee}
               />
@@ -440,6 +441,7 @@ export function LedgerTransactionDialog({
               />
               <MoneyField
                 label="Asset transaction fee (RM)"
+                required={false}
                 value={fee}
                 onChange={setFee}
               />

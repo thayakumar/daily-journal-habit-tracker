@@ -1,4 +1,6 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import { financeRevision } from "../legacy-history";
+import { syncSubscriptionBills } from "../subscription-bills";
 import { useState } from "react";
 import { Dialog } from "../../workspace/Dialog";
 import {
@@ -22,7 +24,6 @@ import {
 import {
   emptyPortfolio,
   syncPortfolioBalances,
-  syncPortfolioCommitments,
 } from "../portfolio-model";
 
 export function CycleEditorDialog({
@@ -196,16 +197,7 @@ export function CycleEditorDialog({
                 nextPortfolio,
                 saved.id,
               );
-            if (
-              nextPortfolio.loans.length ||
-              nextPortfolio.subscriptions.length
-            )
-              nextPlan = syncPortfolioCommitments(
-                nextPlan,
-                nextPortfolio,
-                saved,
-                today,
-              );
+            nextPlan=syncSubscriptionBills(nextPlan,nextPortfolio,today);
             return {
               ...s,
               financePlanning: nextPlan,
@@ -405,9 +397,9 @@ export function PlanRowDialog({
             }
           />
         </Field>
-        <Field label={rowDialog.kind === "commitment" ? "Expected payment (RM)" : rowDialog.kind === "budget" ? "Spending limit (RM)" : "Amount (RM)"}>
-          <input
-            aria-label="Plan row amount"
+        <Field label={rowDialog.kind === "commitment" ? "Bill amount (RM)" : rowDialog.kind === "budget" ? "Spending limit (RM)" : "Amount (RM)"}>
+          <NumberInput
+            aria-label={rowDialog.kind === "commitment" ? "Bill amount (RM)" : "Plan row amount"}
             required
             type="number"
             min="0"
@@ -422,7 +414,6 @@ export function PlanRowDialog({
             }
           />
         </Field>
-        {rowDialog.kind === "commitment" && <p className="text-base text-[#6E6358]">This is a planned bill amount. To record money actually paid, use Transactions → Quick expense / income → Commitments and select this bill. The plan alone does not deduct money.</p>}
         {rowDialog.kind === "budget" && (
           <fieldset>
             <legend className="mb-2 text-base font-medium text-[#62584E]">

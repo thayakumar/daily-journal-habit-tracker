@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import {parseMoneyMinor} from "../ledger/model";
 import {localDate} from "../../workspace/model";
 import type { FinanceCycle } from "../planning";
@@ -274,14 +275,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                 <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#6E6358]">
                   <Coins className="h-3.5 w-3.5" />
                 </span>
-                <input
+                <NumberInput
                   id="expense-amount-input"
                   type="number"
                   aria-label="Expense amount"
                   step="0.01"
                   required
                   min="0.01"
-                  placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   className="min-w-0 w-full rounded-xl border border-[#DFD5C6] bg-[#FAF7F2]/60 py-2 pl-9 pr-2.5 text-base tabular-nums text-[#24201D] placeholder:text-[#7C7064] outline-none transition-colors focus:border-[#D95D39] focus:bg-white focus:ring-4 focus:ring-[#FBECE7]"

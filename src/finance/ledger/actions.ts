@@ -338,7 +338,8 @@ function transaction(
     needed(draft.reason, "Historical review note");
   if (draft.occurrenceId) {
     const o = ledger.occurrences.find((o) => o.id === draft.occurrenceId);
-    if (!o || o.state !== "scheduled" || o.kind !== draft.kind)
+    const outgoingBill=o?.kind === "expense" && ["expense","fee","debt_repayment","shared_expense","asset_purchase"].includes(draft.kind);
+    if (!o || o.state !== "scheduled" || (!outgoingBill && o.kind !== draft.kind))
       throw Error("Link a scheduled occurrence of the same transaction type.");
     if (o.accountId && o.accountId !== a.id)
       throw Error("This planned payment belongs to a different account.");

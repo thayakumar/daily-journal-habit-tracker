@@ -1,22 +1,17 @@
 import { useMemo, type ReactNode } from "react";
 import { Target } from "lucide-react";
 import { Card, Empty, secondaryClass, type Update } from "../../workspace/ui";
-import { emptyPlanning, money, type FinanceCycle } from "../planning";
+import { money, type FinanceCycle } from "../planning";
 import {
   goalProgress,
   latestSnapshot,
   subscriptionMonthly,
-  syncPortfolioCommitments,
   type FinancePortfolio,
 } from "../portfolio-model";
 import type { PortfolioDraft, PortfolioEntity } from "./fields";
 
 export function PortfolioSubscriptionsTab({
   p,
-  cycle,
-  today,
-  update,
-  onNotice,
   renderAction,
   renderAdd,
 }: {
@@ -75,27 +70,7 @@ export function PortfolioSubscriptionsTab({
           ))}
         </div>
       )}
-      <button
-        type="button"
-        disabled={!cycle || cycle.end < today}
-        className={`${secondaryClass} mt-5`}
-        onClick={() => {
-          if (cycle) {
-            update((s) => ({
-              ...s,
-              financePlanning: syncPortfolioCommitments(
-                s.financePlanning ?? emptyPlanning(),
-                p,
-                cycle,
-                today,
-              ),
-            }));
-            onNotice("Scheduled cycle commitments updated.");
-          }
-        }}
-      >
-        Sync cycle commitments
-      </button>
+
     </Card>
   );
 }
