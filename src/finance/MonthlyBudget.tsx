@@ -1,3 +1,4 @@
+import { copyPreviousBudgets, previousBudgetRows } from "./copy-budget";
 import { financeRevision } from "./legacy-history";
 import { InfoButton } from "./components/InfoButton";
 import { ledgerSummary, ledgerCategoryTotals, budgetResult, occurrenceResult } from "./ledger/calculations";
@@ -60,6 +61,17 @@ export function MonthlyBudget({
 }) {
   const plan = data.financePlanning ?? emptyPlanning();
   const cycle = plan.cycles.find((c) => c.id === selectedId);
+  const [copyNotice,setCopyNotice]=useState("");
+  const copyable=previousBudgetRows(plan,selectedId);
+  function copyBudget(){
+    update(s=>{
+      const before=s.financePlanning??emptyPlanning();
+      const after=copyPreviousBudgets(before,selectedId,uid);
+      if(after===before)return s;
+      return {...s,financePlanning:after,financeLegacyHistory:[...(s.financeLegacyHistory??[]),financeRevision("planning","planning",before,after)]};
+    });
+    setCopyNotice(selectedId);
+  }
   const [cycleDialog, setCycleDialog] = useState<FinanceCycle | null>(null);
   const [editingCycle, setEditingCycle] = useState(false);
   const [rowDialog, setRowDialog] = useState<FinancePlanRow | null>(null);
@@ -466,9 +478,11 @@ export function MonthlyBudget({
                         ? "Opening / closing balances"
                         : `Add ${kind}`}
                     </button>
+                    {kind === "budget" && <button type="button" className={secondaryClass} disabled={!copyable.length} onClick={copyBudget} title={copyable.length?"Copy missing budgets from the previous cycle":"No previous budgets to copy"}>Copy previous budget</button>}
                     </div>
                   }
                 >
+                  {kind === "budget" && copyNotice === selectedId && <p role="status" className="mb-3 text-base text-[#24634A]">Previous budget copied. Existing budgets were kept.</p>}
                   {!rows.some((r) => r.kind === kind) ? (
                     <Empty>
                       No {TITLES[kind].toLowerCase()} recorded for this cycle.
@@ -599,26 +613,6 @@ export function MonthlyBudget({
                       surplus.
                     </p>
                   )}
-                  {kind === "balance" && (
-                    <div className="mt-4 grid grid-cols-2 gap-2.5">
-                      <div className="rounded-xl border border-[#EFE8DC] bg-[#FAF7F2] p-3">
-                        <p className="text-base font-semibold text-[#6E6358]">
-                          Liquid accounts
-                        </p>
-                        <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D]">
-                          {money(summary.liquid)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-[#EFE8DC] bg-[#FAF7F2] p-3">
-                        <p className="text-base font-semibold text-[#6E6358]">
-                          Total assets · before debts
-                        </p>
-                        <p className="mt-1 break-words font-display text-base font-bold tabular-nums text-[#24201D]">
-                          {money(summary.assets)}
-                        </p>
-                      </div>
-                    </div>
-                  )}
                 </Card>
               ),
             )}
@@ -706,6 +700,7 @@ export function MonthlyBudget({
           selectedId={selectedId}
           plan={plan}
           categories={categories}
+          categoryStyles={data.financeLedger?.categories}
           update={update}
           onClose={() => setRowDialog(null)}
         />

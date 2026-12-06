@@ -49,6 +49,8 @@ export const ledgerActionSchema = z.discriminatedUnion("type", [
       id,
       name,
       kind: z.enum(["income", "expense"]),
+      emoji: z.string().trim().min(1).max(32).optional(),
+      color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
       archived: z.boolean().optional(),
     }),
   }),

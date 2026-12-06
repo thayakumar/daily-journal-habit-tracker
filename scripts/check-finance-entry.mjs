@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const port=5194, origin=`http://127.0.0.1:${port}`, base=`${origin}/daily-journal-habit-tracker/`;
 await fs.mkdir("work/quick-finance",{recursive:true});
 await fs.writeFile("work/quick-finance/harness.html",'<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="./harness.tsx"></script></body></html>');
-await fs.writeFile("work/quick-finance/harness.tsx",`import React,{useState,useEffect} from 'react';import {createRoot} from 'react-dom/client';import Finance from '../../src/finance/Finance';import {createWorkspace} from '../../src/workspace/model';import {applyLedgerAction} from '../../src/finance/ledger/actions';import {withLedger} from '../../src/finance/ledger/workspace';import {emptyLedger} from '../../src/finance/ledger/model';import '../../src/index.css';function seed(){let w=createWorkspace();w.financePlanning={defaultStartDay:26,cycles:[{id:'cycle',month:'2026-12',start:'2026-11-26',end:'2026-12-25'}],rows:[{id:'rent',cycleId:'cycle',kind:'commitment',name:'Rent',amount:100,categories:[],liquid:false},{id:'daily',cycleId:'cycle',kind:'budget',name:'Daily shopping',amount:300,categories:['Market shopping'],liquid:false}]};let l=applyLedgerAction(w.financeLedger??emptyLedger(),{type:'save_account',account:{id:'mae',name:'MAE',kind:'bank',openingDate:'2026-11-26',openingMinor:100000,openingCutoff:'start'}});l=applyLedgerAction(l,{type:'save_category',category:{id:'expense:0',name:'Market shopping',kind:'expense'}});l=applyLedgerAction(l,{type:'save_category',category:{id:'expense:6',name:'Transport',kind:'expense',archived:true}});return withLedger(w,l);}function Harness(){const [data,setData]=useState(seed);useEffect(()=>{window.testFinance=data;},[data]);return <Finance data={data} update={setData} receiptReady={false} planningReady={true} portfolioReady={true} onSync={()=>{}}/>;}createRoot(document.getElementById('root')!).render(<Harness/>);`);
+await fs.writeFile("work/quick-finance/harness.tsx",`import React,{useState,useEffect} from 'react';import {createRoot} from 'react-dom/client';import Finance from '../../src/finance/Finance';import {createWorkspace} from '../../src/workspace/model';import {applyLedgerAction} from '../../src/finance/ledger/actions';import {withLedger} from '../../src/finance/ledger/workspace';import {emptyLedger} from '../../src/finance/ledger/model';import '../../src/index.css';function seed(){let w=createWorkspace();w.financePlanning={defaultStartDay:26,cycles:[{id:'cycle',month:'2026-12',start:'2026-11-26',end:'2026-12-25'}],rows:[{id:'rent',cycleId:'cycle',kind:'commitment',name:'Rent',amount:100,categories:[],liquid:false},{id:'daily',cycleId:'cycle',kind:'budget',name:'Daily shopping',amount:300,categories:['Market shopping'],liquid:false}]};let l=applyLedgerAction(w.financeLedger??emptyLedger(),{type:'save_account',account:{id:'mae',name:'MAE',kind:'bank',openingDate:'2026-11-26',openingMinor:100000,openingCutoff:'start'}});l=applyLedgerAction(l,{type:'save_category',category:{id:'expense:0',name:'Market shopping',kind:'expense'}});l=applyLedgerAction(l,{type:'save_category',category:{id:'expense:6',name:'Transport',kind:'expense',archived:true}});return withLedger(w,l);}function Harness(){const [data,setData]=useState(seed);useEffect(()=>{window.testFinance=data;window.setTestFinance=setData;},[data]);return <Finance data={data} update={setData} receiptReady={false} planningReady={true} portfolioReady={true} onSync={()=>{}}/>;}createRoot(document.getElementById('root')!).render(<Harness/>);`);
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port)],{stdio:'ignore'});
 let browser;
 try {
@@ -26,23 +26,50 @@ try {
  for(const name of ['Scheduled payments','Spending limits','Add budget','Add planned income / commitment'])assert.equal(await page.getByRole('button',{name,exact:true}).count(),0);
  await page.getByRole('button',{name:'Categories',exact:true}).click();
  await page.getByRole('heading',{name:'Finance Settings',exact:true}).waitFor();
+ await page.locator('div.rounded-xl.border').filter({hasText:'Market shopping'}).getByRole('button',{name:'Edit / archive',exact:true}).click();
+ await page.getByRole('button',{name:'Use emoji 🛒',exact:true}).click();
+ await page.getByRole('button',{name:'Colour #7E22CE',exact:true}).click();
+ await page.getByRole('button',{name:'Save category',exact:true}).click();
+
  await page.getByRole('tab',{name:'Monthly Budget',exact:true}).click();
  const bills=page.getByRole('table',{name:'Fixed commitments',exact:true});
  await bills.getByRole('columnheader',{name:'Bill amount',exact:true}).waitFor();
  assert.equal(await bills.getByRole('columnheader',{name:'Expected payment',exact:true}).count(),0);
  assert.match(await bills.getByRole('row').filter({hasText:'Rent'}).innerText(),/Unpaid/);
+
+ assert.equal(await page.getByRole('button',{name:'Copy previous budget',exact:true}).isDisabled(),true);
+ // Seed a separate earlier cycle to exercise copying without touching production.
+ await page.evaluate(()=>window.setTestFinance(s=>({...s,financePlanning:{...s.financePlanning,cycles:[...s.financePlanning.cycles,{id:'previous',month:'2026-11',start:'2026-10-26',end:'2026-11-25'}],rows:[...s.financePlanning.rows,{id:'source',cycleId:'previous',kind:'budget',name:'Coffee allowance',amount:75,categories:['Food'],liquid:false}]}})));
+ await page.getByRole('button',{name:'Copy previous budget',exact:true}).click();
+ await page.getByRole('table',{name:'Spending budgets',exact:true}).getByRole('row').filter({hasText:'Coffee allowance'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Copy previous budget',exact:true}).isDisabled(),true);
+ assert.equal(await page.evaluate(()=>window.testFinance.financePlanning.rows.find(r=>r.cycleId==='cycle'&&r.name==='Coffee allowance').amount),75);
+
+ assert.equal(await page.getByText('Liquid accounts',{exact:true}).count(),0);
+ assert.equal(await page.getByText('Total assets · before debts',{exact:true}).count(),0);
+ await page.getByRole('button',{name:'Add budget',exact:true}).click();
+ const budgetCategory=page.getByRole('dialog').getByRole('checkbox',{name:'Market shopping',exact:true});
+ assert.match(await budgetCategory.locator('..').innerText(),/🛒/);
+ const budgetColour=await budgetCategory.locator('..').evaluate(el=>getComputedStyle(el).backgroundColor);
+ await budgetCategory.check();assert.equal(await budgetCategory.isChecked(),true);
+ await page.getByRole('dialog').getByRole('button',{name:'Close dialog',exact:true}).click();
  await page.getByRole('tab',{name:'Transactions',exact:true}).click();
  const entry=page.locator('#expense-form-root');
+ assert.equal(await entry.getByLabel('Posting status',{exact:true}).count(),0);
  assert.ok(await entry.getByLabel('Transaction type').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
  const category=entry.getByRole('group',{name:'Expense category',exact:true});
+ assert.equal(await category.getByRole('button',{name:'Market shopping',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),budgetColour);
+ assert.match(await category.getByRole('button',{name:'Market shopping',exact:true}).innerText(),/🛒/);
+
  assert.deepEqual(await category.getByRole('button').allTextContents().then(a=>a.includes('Transport')),false);
  await entry.getByLabel('Transaction description').fill('Market purchase');
  await entry.getByLabel('Transaction amount (RM)',{exact:true}).fill('30');
  await category.getByRole('button',{name:'Market shopping',exact:true}).click();
- assert.equal(await page.getByLabel('Count against spending limit (optional)').inputValue(),'plan:daily');
- await page.getByLabel('Count against spending limit (optional)').selectOption('plan:daily');
+ assert.equal(await page.getByLabel('Monthly budget category').inputValue(),'plan:daily');
+ await page.getByLabel('Monthly budget category').selectOption('plan:daily');
  await entry.getByRole('button',{name:'Save transaction',exact:true}).click();
  await page.getByRole('row').filter({hasText:'Market purchase'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.testFinance.financeLedger.transactions.find(t=>t.description==='Market purchase').status),'posted');
  assert.equal(await page.getByRole('dialog').count(),0);
  await entry.getByLabel('Transaction type').selectOption('income');
  await entry.getByRole('group',{name:'Income category',exact:true}).getByRole('button',{name:'Hibah / Bank interest',exact:true}).click();
@@ -90,7 +117,7 @@ try {
  await entry.getByLabel('Transaction amount (RM)').fill('25');
  await entry.getByRole('button',{name:'Save transaction',exact:true}).click();
  await page.getByRole('heading',{name:'New transaction',exact:true}).waitFor();
- for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`work/quick-finance/quick-${width}.png`,fullPage:true});}
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await category.getByRole('button').evaluateAll(buttons=>buttons.every(b=>{const box=b.getBoundingClientRect();return [...b.querySelectorAll('span')].every(s=>{const r=s.getBoundingClientRect();return r.left>=box.left&&r.right<=box.right+1;});})));await page.screenshot({path:`work/quick-finance/quick-${width}.png`,fullPage:true});}
  await page.getByRole('tab',{name:'Finance Settings',exact:true}).click();
  assert.match(await page.locator('body').innerText(),/MAE · RM\s*885\.01/);
  await page.getByRole('tab',{name:'Transactions',exact:true}).click();

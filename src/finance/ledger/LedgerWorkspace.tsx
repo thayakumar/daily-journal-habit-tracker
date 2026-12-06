@@ -1,3 +1,4 @@
+import { categoryAppearance } from "./category-style";
 import { LedgerStatementImport } from "./LedgerStatementImport";
 import { LedgerHistory } from "./LedgerHistory";
 import { entryLedger, entryDependencies } from "./entry-plans";
@@ -320,7 +321,7 @@ export function LedgerWorkspace({
               key={c.id}
             >
               <span className="mr-auto">
-                {c.name} · {c.kind} {c.archived ? "(archived)" : ""}
+                <span aria-hidden="true">{categoryAppearance(c).emoji} </span>{c.name} · {c.kind} {c.archived ? "(archived)" : ""}
               </span>
               <button
                 className={secondaryClass}

@@ -101,7 +101,7 @@ try {
     }
     if (extra.budget)
       await d
-        .getByLabel("Count against spending limit (optional)", { exact: true })
+        .getByLabel("Monthly budget category", { exact: true })
         .selectOption({ label: extra.budget });
     await d
       .getByRole("button", { name: "Save transaction", exact: true })

@@ -1,3 +1,4 @@
+import { validCategoryAppearance } from "./category-style.ts";
 import { ledgerActionSchema } from "./schema.ts";
 import {
   type FinanceLedger,
@@ -520,6 +521,7 @@ export function applyLedgerAction(
   } else if (action.type === "save_category") {
     const row = action.category;
     needed(row.name, "Category name");
+    if(!validCategoryAppearance(row))throw Error("Choose a valid emoji and colour for this category.");
     if (!["income", "expense"].includes(row.kind))
       throw Error("Invalid category type.");
     const before = ledger.categories.find((c) => c.id === row.id);
