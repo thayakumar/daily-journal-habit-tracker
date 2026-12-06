@@ -83,7 +83,6 @@ export function financeResetError(workspace: Workspace): string | null {
   const startsOn = financeStartsOn(workspace)!;
   const before = (date: string) => date < startsOn;
   if (
-    workspace.financeLedger?.accounts.some((a) => before(a.openingDate)) ||
     workspace.financeLedger?.transactions.some((t) => before(t.date)) ||
     workspace.financeLedger?.checkpoints.some((c) => before(c.date)) ||
     workspace.financeLedger?.occurrences.some((o) => before(o.dueDate)) ||

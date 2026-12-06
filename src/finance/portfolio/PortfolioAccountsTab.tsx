@@ -63,7 +63,7 @@ export function PortfolioAccountsTab({
     <>
       <Card
         title="Accounts and holdings"
-        subtitle="MYR valuations only. Store masked references and password-manager links; no banking passwords, PINs or OTPs."
+        subtitle="Bank balances follow Transactions. Investments and gold use recorded valuations."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {renderAdd("accounts")}
@@ -97,14 +97,14 @@ export function PortfolioAccountsTab({
                     {renderAction("accounts", a)}
                   </div>
                   <p className="mt-3 text-2xl font-bold">
-                    {latest ? money(latest.value) : "No valuation"}
+                    {latest ? money(latest.value) : (["bank","cash","wallet"].includes(a.kind) ? "No balance recorded" : "No valuation")}
                   </p>
                   <p className="mt-1 text-base text-[#8C8073]">
                     {latest
                       ? `As of ${latest.date} · ${latest.phase}`
                       : "No date recorded"}
                   </p>
-                  {a.costBasis > 0 && latest && (
+                  {!["bank","cash","wallet"].includes(a.kind) && a.costBasis > 0 && latest && (
                     <p className="mt-2 text-base text-[#62584E]">
                       Value vs recorded cost:{" "}
                       {money(latest.value - a.costBasis)}
@@ -116,10 +116,10 @@ export function PortfolioAccountsTab({
                       disabled={false}
                       className={secondaryClass}
                       onClick={() =>
-                        onOpen("snapshots", undefined, { accountId: a.id })
+                        ["bank","cash","wallet"].includes(a.kind) ? onOpen("accounts", a) : onOpen("snapshots", undefined, { accountId: a.id })
                       }
                     >
-                      Record balance
+                      {["bank","cash","wallet"].includes(a.kind) ? "Account details" : "Record valuation"}
                     </button>
                     {a.vaultUrl && (
                       <a

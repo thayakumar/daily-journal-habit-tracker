@@ -55,9 +55,10 @@ export function LedgerSetupDialog({
   const [accountId, setAccountId] = useState(
     existing && "accountId" in existing ? (existing.accountId ?? "") : "",
   );
-  const [cutoff, setCutoff] = useState<string>(
+  const [cutoff] = useState<string>(
     existing && "openingCutoff" in existing ? existing.openingCutoff : "start",
   );
+  const [openedOn, setOpenedOn] = useState(existing && "openedOn" in existing ? existing.openedOn ?? "" : "");
   const [closedOn, setClosedOn] = useState(
     existing && "closedOn" in existing ? (existing.closedOn ?? "") : "",
   );
@@ -80,6 +81,7 @@ export function LedgerSetupDialog({
             id: rowId,
             name,
             kind: kind as LedgerAccount["kind"],
+            openedOn: openedOn || undefined,
             openingDate: start,
             openingMinor: parseMoneyMinor(amount),
             openingCutoff: cutoff as "start" | "end",
@@ -150,17 +152,18 @@ export function LedgerSetupDialog({
             ).map((id) => ({ id, name: id.replaceAll("_", " ") }))}
           />
         )}
+        {entity === "account" && <Field label="Account opened on (optional)"><input aria-label="Account opened on (optional)" className={inputClass} type="date" max={start} value={openedOn} onChange={e=>setOpenedOn(e.target.value)} /></Field>}
         {entity !== "category" && (
           <>
             <Field
               label={
                 entity === "account"
-                  ? "Opening date"
+                  ? "Balance as of"
                   : "Date"
               }
             >
               <input
-                aria-label="Date"
+                aria-label={entity === "account" ? "Balance as of" : "Date"}
                 className={inputClass}
                 type="date"
                 required
@@ -171,7 +174,7 @@ export function LedgerSetupDialog({
             <MoneyField
               label={
                 entity === "account"
-                  ? "Reviewed opening balance (RM)"
+                  ? "Starting balance (RM)"
                   : "Statement balance (RM)"
               }
               value={amount}
@@ -182,20 +185,6 @@ export function LedgerSetupDialog({
         )}
         {entity === "account" && (
           <>
-            <SelectField
-              label="Opening balance cutoff"
-              value={cutoff}
-              onChange={setCutoff}
-              options={[
-                { id: "start", name: "Before transactions on opening date" },
-                { id: "end", name: "After transactions on opening date" },
-              ]}
-            />
-            <Notice>
-              Enter a reviewed balance. Older transactions are not replayed
-              automatically. Once this account has transactions, correct its
-              balance with a dated adjustment and keep the original anchor.
-            </Notice>
             <Field label="Closed on (optional; zero balance required)">
               <input
                 className={inputClass}

@@ -46,3 +46,5 @@ node scripts/check-expense-edit.mjs      # Playwright E2E: expense editing & rec
 ```
 
 11. **Finance settings scope:** Accounts, categories, reconciliation and history only. Do not recreate standalone Scheduled payments or Spending limits editors/review import. Monthly Budget owns bills and allocations; retain historical ledger links for corrections and reversals.
+
+12. **Account setup:** Accounts are independent of salary cycles. Keep optional account-opened date separate from the balance-as-of anchor. Hide cutoff mechanics, preserving existing rules. Bank/cash/wallet creation asks for a current balance and links to Transactions atomically; purchase cost and new valuation entries are for investments/assets.

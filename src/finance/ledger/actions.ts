@@ -466,7 +466,9 @@ export function applyLedgerAction(
     needed(row.name, "Account name");
     minor(row.openingMinor);
     if (!ledgerDate(row.openingDate) || row.openingDate > today)
-      throw Error("Opening date must be today or earlier.");
+      throw Error("Balance date must be today or earlier.");
+    if (row.openedOn && (!ledgerDate(row.openedOn) || row.openedOn > row.openingDate))
+      throw Error("Account opened date must be on or before the balance date.");
     if (
       ![
         "bank",

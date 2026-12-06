@@ -54,8 +54,8 @@ test("editing the initial salary cycle moves the entry cutoff without changing t
   w.financePlanning.cycles = [];
   assert.equal(financeStartsOn(w), "2026-12-01");
 });
-test("Worker accepts an opening balance on the edited cycle start and rejects the previous day", async () => {
-  for (const [date, allowed] of [["2026-11-26", true], ["2026-11-25", false]]) {
+test("Worker accepts account balance anchors independently of salary-cycle and reset dates", async () => {
+  for (const [date, allowed] of [["2026-11-26", true], ["2026-10-29", true]]) {
     const f = mcpFixture(), w = freshFinance(createWorkspace(), marker);
     f.seed(w);
     w.financePlanning.cycles[0].start = "2026-11-26";

@@ -62,9 +62,11 @@ try {
       .click();
     const d = page.getByRole("dialog");
     await d.getByLabel("Name", { exact: true }).fill(name);
+    assert.equal(await d.getByLabel("Opening balance cutoff",{exact:true}).count(),0);
+    await d.getByLabel("Account opened on (optional)",{exact:true}).fill("2026-10-29");
     await d.getByLabel("Type", { exact: true }).selectOption(kind);
-    await d.getByLabel("Date", { exact: true }).fill("2026-11-27");
-    await d.getByLabel("Reviewed opening balance (RM)").fill(amount);
+    await d.getByLabel("Balance as of", { exact: true }).fill("2026-11-27");
+    await d.getByLabel("Starting balance (RM)").fill(amount);
     await d.getByRole("button", { name: "Save account" }).click();
     await d.waitFor({ state: "hidden" });
   }
