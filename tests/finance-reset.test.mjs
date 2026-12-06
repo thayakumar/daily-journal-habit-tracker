@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createWorkspace, isWorkspace } from "../src/workspace/model.ts";
 import { freshFinance, financeResetError, financeStartsOn } from "../src/finance/reset.ts";
 import { mergeWorkspaces } from "../src/workspace/merge.ts";
+import { withLedger } from "../src/finance/ledger/workspace.ts";
 import { mcpFixture } from "./mcp-fixture.mjs";
 import { TursoClient } from "../worker/src/turso.ts";
 import { resetFinance } from "../worker/src/finance-reset.ts";
@@ -62,7 +63,7 @@ test("Worker accepts account balance anchors independently of salary-cycle and r
     w.financeLedger.accounts.push({ id: "bank", name: "Bank", kind: "bank", openingDate: date, openingMinor: 100000, openingCutoff: "start" });
     const result = await (await f.request(new Request("https://api.test/", {
       method: "POST",
-      body: JSON.stringify({ action: "saveWorkspace", data: w, baseRevision: "workspace-1", financeResetId: marker.id }),
+      body: JSON.stringify({ action: "saveWorkspace", data: withLedger(w,w.financeLedger), baseRevision: "workspace-1", financeResetId: marker.id }),
     }))).json();
     assert.equal(result.success, allowed, JSON.stringify(result));
     if (!allowed) assert.match(result.error, /2026-11-26/);

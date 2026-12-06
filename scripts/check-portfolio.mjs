@@ -287,13 +287,9 @@ try {
       await page
         .getByRole("button", { name: "Add account", exact: true })
         .click();
-      await fill("Name", "QA Bank");
-      assert.equal(await page.getByLabel("Recorded purchase cost (RM)",{exact:true}).count(),0);
-      await fill("Current balance (RM)",10341.57);
-      await save("account");
-      await page.getByRole("button",{name:"Add account",exact:true}).click();
       await fill("Name", "QA Cash");
       await page.getByLabel("Account type",{exact:true}).selectOption("other");
+      await page.getByLabel("Available as liquid funds",{exact:true}).check();
       assert.equal(await page.getByLabel("Account reference · last 4 digits only",{exact:true}).count(),0);
       assert.equal(await page.getByLabel("Password manager item link (HTTPS)",{exact:true}).count(),0);
       await save("account");
@@ -416,9 +412,6 @@ try {
         await page.waitForTimeout(100);
       await page.waitForTimeout(1500);
       const stored = backend.get().workspace.financePortfolio;
-      const bankLedger=await page.evaluate(()=>JSON.parse(localStorage.getItem("personal-workspace.v1")).financeLedger.accounts.find(a=>a.name==="QA Bank"));
-      assert.equal(bankLedger.openingMinor,1034157);
-      assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem("personal-workspace.v1")).financePortfolio.snapshots.find(s=>s.accountId===id).value,bankLedger.portfolioAccountId),10341.57);
       const cash = stored.accounts.find((a) => a.name === "QA Cash"),
         gold = stored.accounts.find((a) => a.name === "QA Gold");
       assert.equal(cash.maskedRef, "");
@@ -532,6 +525,16 @@ try {
       await page
         .getByRole("heading", { name: "Accounts and holdings", exact: true })
         .waitFor();
+      // Legacy Sheets has no ledger table: verify bank creation remains durable locally.
+      await page.getByRole("button",{name:"Add account",exact:true}).click();
+      await fill("Name", "QA Bank");
+      assert.equal(await page.getByLabel("Recorded purchase cost (RM)",{exact:true}).count(),0);
+      await fill("Current balance (RM)",10341.57);
+      await save("account");
+      await page.waitForTimeout(1500);
+      const bankLedger=await page.evaluate(()=>JSON.parse(localStorage.getItem("personal-workspace.v1")).financeLedger.accounts.find(a=>a.name==="QA Bank"));
+      assert.equal(bankLedger.openingMinor,1034157);
+      assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem("personal-workspace.v1")).financePortfolio.snapshots.find(s=>s.accountId===id).value,bankLedger.portfolioAccountId),10341.57);
       results.push({
         width,
         crud: true,

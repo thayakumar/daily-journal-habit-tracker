@@ -86,7 +86,7 @@ export function financeResetError(workspace: Workspace): string | null {
     workspace.financeLedger?.transactions.some((t) => before(t.date)) ||
     workspace.financeLedger?.checkpoints.some((c) => before(c.date)) ||
     workspace.financeLedger?.occurrences.some((o) => before(o.dueDate)) ||
-    workspace.financePortfolio?.snapshots.some((s) => before(s.date)) ||
+    workspace.financePortfolio?.snapshots.some((s) => before(s.date) && !workspace.financeLedger?.accounts.some(a => a.portfolioAccountId === s.accountId && s.id === `ledger:balance:${a.id}`)) ||
     workspace.financePortfolio?.debtSnapshots.some((s) => before(s.date)) ||
     workspace.financePortfolio?.flows.some((s) => before(s.date)) ||
     workspace.financePortfolio?.loans.some((l) => before(l.asOf)) ||
