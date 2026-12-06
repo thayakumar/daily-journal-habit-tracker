@@ -16,6 +16,7 @@ export interface VaultEnvelope {
   ciphertext: string;
 }
 export interface VaultKeys {
+  resetId?: string;
   key: CryptoKey;
   token: string;
   salt: string;

@@ -56,21 +56,31 @@ export function useVault(cloudEnabled: boolean) {
     const ticket = ++epoch.current;
     setOpening(true);setBusy(true);setError("");
     try {
-      const keys = await deviceVaultKeys(), local = cached();
+      let keys = await deviceVaultKeys(), local = cached();
       let remote;
       try { remote = cloudEnabled ? await vaultInfo() : null; }
       catch { if (!local) throw Error("Connect to the internet to load your saved logins."); }
       if (ticket !== epoch.current) return;
+      if(remote?.resetId && keys?.resetId!==remote.resetId) {
+        await rememberVaultKeys(null);
+        localStorage.removeItem(VAULT_CACHE_KEY);
+        localStorage.removeItem("login-vault.recovery.v1");
+        keys=null;local=null;
+      }
+      if(keys&&local&&keys.salt!==local.envelope.salt) {
+        localStorage.removeItem(VAULT_CACHE_KEY);local=null;
+      }
       if (!keys) {
         if (local || remote?.initialized) {setNeedsConnection(true);return;}
         const generated = await deriveVaultKeys(crypto.randomUUID()+crypto.randomUUID());
+        generated.resetId=remote?.resetId;
         const envelope = await encryptVault([],generated);
         if (ticket !== epoch.current) return;
         await rememberVaultKeys(generated);
         remember({envelope,revision:"",dirty:true});
         setSession({entries:[],keys:generated,revision:""});
         if (cloudEnabled) {
-          const revision = await saveRemoteVault(envelope,generated.token,"");
+          const revision = await saveRemoteVault(envelope,generated.token,"",generated.resetId);
           if (ticket !== epoch.current) return;
           remember({envelope,revision,dirty:false});
           setSession({entries:[],keys:generated,revision});
@@ -78,14 +88,14 @@ export function useVault(cloudEnabled: boolean) {
         setNeedsConnection(false);return;
       }
       let copy = local;
-      if (remote?.initialized && !local?.dirty) copy={...await readRemoteVault(keys.token),dirty:false};
+      if (remote?.initialized && !local?.dirty) copy={...await readRemoteVault(keys.token,keys.resetId),dirty:false};
       if (!copy) throw Error("This device cannot find its saved login data. Try again when connected.");
       const entries = await decryptVault(copy.envelope,keys);
       if (ticket !== epoch.current) return;
       remember(copy);
       setSession({entries,keys,revision:copy.revision});setNeedsConnection(false);
       if (copy.dirty && cloudEnabled && remote && remote.revision === copy.revision) {
-        const revision=await saveRemoteVault(copy.envelope,keys.token,copy.revision);
+        const revision=await saveRemoteVault(copy.envelope,keys.token,copy.revision,keys.resetId);
         if(ticket!==epoch.current)return;
         remember({...copy,revision,dirty:false});setSession({entries,keys,revision});
       } else if(copy.dirty && remote?.initialized && remote.revision!==copy.revision) setError("Another device changed this list. Your changes are saved on this device.");
@@ -119,7 +129,8 @@ export function useVault(cloudEnabled: boolean) {
         throw Error("Unsupported vault format. Update the app.");
       if (remote?.initialized && (!local?.dirty || cloudOnly)) {
         const keys = await deriveVaultKeys(password, remote.salt);
-        const copy = await readRemoteVault(keys.token);
+        keys.resetId=remote.resetId;
+        const copy = await readRemoteVault(keys.token,keys.resetId);
         const entries = await decryptVault(copy.envelope, keys);
         if (ticket !== epoch.current) return;
         remember({ ...copy, dirty: false });
@@ -130,6 +141,7 @@ export function useVault(cloudEnabled: boolean) {
         setMessage("Encrypted vault synced.");
       } else if (local) {
         const keys = await deriveVaultKeys(password, local.envelope.salt);
+        keys.resetId=remote?.resetId;
         const entries = await decryptVault(local.envelope, keys);
         if (ticket !== epoch.current) return;
         await rememberVaultKeys(keys);
@@ -155,10 +167,11 @@ export function useVault(cloudEnabled: boolean) {
         if (password.length < 10)
           throw Error("Use a master password with at least 10 characters.");
         const keys = await deriveVaultKeys(password);
+        keys.resetId=remote?.resetId;
         const envelope = await encryptVault([], keys);
         let revision = "";
         if (cloudEnabled)
-          revision = await saveRemoteVault(envelope, keys.token, "");
+          revision = await saveRemoteVault(envelope, keys.token, "",keys.resetId);
         if (ticket !== epoch.current) return;
         remember({ envelope, revision, dirty: !cloudEnabled });
         await rememberVaultKeys(keys);
@@ -207,6 +220,7 @@ export function useVault(cloudEnabled: boolean) {
           envelope,
           session.keys.token,
           session.revision,
+          session.keys.resetId,
         );
         if (ticket !== epoch.current) return false;
         remember({ envelope, revision, dirty: false });
@@ -229,7 +243,7 @@ export function useVault(cloudEnabled: boolean) {
     if(!session||busy)return;
     const ticket=epoch.current;setBusy(true);setError("");
     try{
-      const copy=await readRemoteVault(session.keys.token);
+      const copy=await readRemoteVault(session.keys.token,session.keys.resetId);
       const entries=await decryptVault(copy.envelope,session.keys);
       if(ticket!==epoch.current)return;
       const pending=cached();

@@ -1,0 +1,36 @@
+name: Reset forgotten Login Vault
+on:
+  workflow_dispatch:
+    inputs:
+      expected_revision:
+        description: Current vault revision from the vault metadata endpoint
+        required: true
+        type: string
+      confirmation:
+        description: Delete the old encrypted vault and its saved logins
+        required: true
+        type: choice
+        options:
+          - DELETE_OLD_VAULT
+permissions:
+  contents: read
+concurrency:
+  group: vault-reset
+  cancel-in-progress: false
+jobs:
+  reset-vault:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Delete old vault and verify other data
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          VAULT_RESET_CONFIRMATION: ${{ inputs.confirmation }}
+          VAULT_EXPECTED_REVISION: ${{ inputs.expected_revision }}
+        run: node scripts/reset-vault.mjs

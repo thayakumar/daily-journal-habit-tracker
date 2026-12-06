@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { TursoClient } from "../worker/src/turso.ts";
+import { resetVault } from "../worker/src/vault-reset.ts";
+import { readStateRows } from "../worker/src/state.ts";
+if(process.env.VAULT_RESET_CONFIRMATION!=="DELETE_OLD_VAULT")throw Error("Explicit vault deletion confirmation is required.");
+const db=new TursoClient(process.env.TURSO_DATABASE_URL,process.env.TURSO_AUTH_TOKEN);
+const before=await readStateRows(db);
+const result=await resetVault(db,process.env.VAULT_EXPECTED_REVISION);
+const after=await readStateRows(db);
+assert.equal(after.has("login-vault"),false);
+for(const [key,row] of before)if(!["login-vault","login-vault-reset"].includes(key))assert.equal(after.get(key)?.revision,row.revision,`${key} changed during reset verification`);
+console.log(JSON.stringify({...result,otherAppDataVerified:true}));

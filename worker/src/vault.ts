@@ -20,10 +20,11 @@ export async function handleVaultRequest(
     "CREATE TABLE IF NOT EXISTS kv_state (key TEXT PRIMARY KEY,value TEXT NOT NULL,revision TEXT NOT NULL,updated_at INTEGER NOT NULL)",
   );
   const result = await db.execute(
-    "SELECT value, revision FROM kv_state WHERE key = ?",
-    ["login-vault"],
+    "SELECT key,value,revision FROM kv_state WHERE key IN ('login-vault','login-vault-reset')",
   );
-  const row = result.rows[0];
+  const row = result.rows.find(r=>r.key==="login-vault");
+  const reset=result.rows.find(r=>r.key==="login-vault-reset");
+  const resetId=reset?JSON.parse(String(reset.value)).id as string:undefined;
   const stored = row ? JSON.parse(String(row.value)) : null;
   const revision = row ? String(row.revision) : "";
   if (request.method === "GET")
@@ -32,6 +33,7 @@ export async function handleVaultRequest(
         success: true,
         initialized: !!stored,
         revision,
+        resetId,
         ...(stored
           ? { salt: stored.envelope.salt, rounds: stored.envelope.rounds }
           : {}),
@@ -52,6 +54,8 @@ export async function handleVaultRequest(
   )
     return jsonResponse({ error: "Unlock the vault first." }, origin, 401);
   const verifier = await sha256Hex(input.token);
+  if(resetId && input.resetId!==resetId)
+    return jsonResponse({error:"The old vault was deleted. Refresh to start your new login list.",code:"VAULT_RESET"},origin,409);
   if (stored) {
     let different = 0;
     for (let i = 0; i < verifier.length; i++)
@@ -67,7 +71,7 @@ export async function handleVaultRequest(
   if (input.action === "read")
     return stored
       ? jsonResponse(
-          { success: true, envelope: stored.envelope, revision },
+          { success: true, envelope: stored.envelope, revision, resetId },
           origin,
         )
       : jsonResponse({ error: "Vault has not been created." }, origin, 404);
