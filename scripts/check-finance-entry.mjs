@@ -139,6 +139,20 @@ try {
  const paidBill=page.getByRole('table',{name:'Fixed commitments',exact:true}).getByRole('row').filter({hasText:'Rent'});
  await paidBill.getByText('Paid',{exact:true}).waitFor();
  assert.match(await paidBill.innerText(),/100\.00/);
+
+ await page.evaluate(()=>window.setTestFinance(s=>({...s,financePortfolio:{...s.financePortfolio,accounts:[...s.financePortfolio.accounts,{id:'legacy-bank',name:'Legacy bank',kind:'bank',liquid:true,maskedRef:'',vaultUrl:'',costBasis:0,planName:'',trackingFrom:'2026-11-01'}],snapshots:[...s.financePortfolio.snapshots,{id:'legacy-value',accountId:'legacy-bank',cycleId:'',phase:'current',date:'2026-12-04',value:400,units:0,price:0,updatedAt:'2026-12-04T00:00:00Z'}]}})));
+ await page.getByRole('tab',{name:'Transactions',exact:true}).click();
+ await entry.getByLabel('Pay from account',{exact:true}).selectOption({label:'Legacy bank'});
+ await page.getByRole('button',{name:'Bulk Upload',exact:true}).click();
+ await page.getByRole('dialog').getByLabel('Pay from',{exact:true}).selectOption({label:'Legacy bank'});
+ await page.getByRole('dialog').getByRole('button',{name:'Close dialog',exact:true}).click();
+ await entry.getByLabel('Transaction description').fill('Legacy bank first purchase');
+ await entry.getByLabel('Transaction amount (RM)',{exact:true}).fill('5');
+ await entry.getByRole('group',{name:'Expense category',exact:true}).getByRole('button',{name:'Food',exact:true}).click();
+ await entry.getByRole('button',{name:'Save transaction',exact:true}).click();
+ await page.getByRole('row').filter({hasText:'Legacy bank first purchase'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.testFinance.financeLedger.accounts.filter(a=>a.portfolioAccountId==='legacy-bank').length),1);
+ assert.equal(await page.evaluate(()=>window.testFinance.financePortfolio.snapshots.find(s=>s.id==='ledger:balance:portfolio-cash:legacy-bank').value),395);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({singleEntry:true,expense:true,income:true,circularSelection:true,deleteImportRow:true,hibah:true,partialCommitment:true,currentImportCategories:true,bulkCommitment:true,monthlyBudgetMatches:true,editing:true,viewports:[320,390,768,1440],productionRequests:0}));
 } finally {await browser?.close();server.kill();}

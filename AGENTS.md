@@ -54,3 +54,5 @@ node scripts/check-expense-edit.mjs      # Playwright E2E: expense editing & rec
 14. **Category entry UX:** Use the shared CategoryChoice for transaction and budget category selections; preserve category emoji/colour metadata. Label the budget selector Monthly budget category. Transaction form saves are Posted without a status dropdown. Copy previous budget copies only missing budget rows, never actual transactions or bills.
 
 15. **Finance visual hierarchy:** Category names are bold and category settings use compact coloured cards with clear edit/delete actions, not full-width plain rows. Known loan instalments and subscriptions preload current/future bills; keep manual adjustments and closed cycles intact.
+
+16. **Payment account availability:** Existing Portfolio bank/cash/wallet accounts with dated balances must be available in single and bulk entry. Persist a missing ledger connection atomically with an explicit payment, preserving account identity and recorded baseline; never create duplicate Portfolio accounts just by opening the form.

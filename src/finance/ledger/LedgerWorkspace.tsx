@@ -62,7 +62,7 @@ export function LedgerWorkspace({
   const [savedNotice,setSavedNotice] = useState("");
   const from = start ?? localDate().slice(0, 7) + "-01",
     to = end ?? localDate();
-  const choices = entryLedger(ledger, data.financePlanning);
+  const choices = entryLedger(ledger, data.financePlanning, data.financePortfolio);
   const cycleId = data.financePlanning?.cycles.find(c => c.start === from && c.end === to)?.id;
   const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
   const budgetSuggestions = Object.fromEntries((data.financePlanning?.rows ?? []).filter(r => r.kind === "budget" && r.cycleId === cycleId).flatMap(r => r.categories.flatMap(name => choices.categories.filter(c => c.kind === "expense" && !c.archived && c.name === name).map(c => [c.id, `plan:${r.id}`]))));
@@ -140,7 +140,7 @@ export function LedgerWorkspace({
           <LedgerStatementImport ledger={ledger} choices={choices} commitmentIds={commitmentIds} start={from} end={to} onSave={saveBatch} />
         </div>
         {savedNotice && <Notice>{savedNotice}</Notice>}
-        {!ledger.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
+        {!choices.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
         <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
           <LedgerTransactionDialog key={`${from}:${to}:${edit?.id??"new"}:${entryVersion}`} inline ledger={choices} initial={edit??undefined} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
           <LedgerHistory ledger={ledger} start={from} end={to} onSync={onSync} onEdit={draft=>{setEdit(draft);setSavedNotice("");document.getElementById("expense-form-root")?.scrollIntoView({behavior:"smooth",block:"start"});}} onReceipt={url=>setReceipt(receiptPreviewUrl(url))} onReverse={(id,restore)=>run({type:restore?"restore_transaction":"reverse_transaction",id})} />

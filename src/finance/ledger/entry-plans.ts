@@ -1,10 +1,20 @@
+import { latestSnapshot, type FinancePortfolio } from "../portfolio-model.ts";
 import type { FinancePlanning } from "../planning.ts";
 import { parseMoneyMinor, type FinanceLedger, type TransactionDraft } from "./model.ts";
 import type { LedgerAction } from "./actions.ts";
 
 /** Offer monthly plan choices without writing a second copy just by opening a page. */
-export function entryLedger(ledger: FinanceLedger, plan?: FinancePlanning): FinanceLedger {
+export function entryLedger(ledger: FinanceLedger, plan?: FinancePlanning, portfolio?: FinancePortfolio): FinanceLedger {
   const result = structuredClone(ledger);
+  // Portfolio banks with a recorded balance are usable immediately; persist the
+  // connection only with an explicit transaction, never just by opening a page.
+  for(const account of portfolio?.accounts??[]){
+    if(!["bank","cash","wallet"].includes(account.kind)||account.closedOn||account.id.startsWith("ledger:credit:")||result.accounts.some(a=>a.portfolioAccountId===account.id))continue;
+    const snapshot=latestSnapshot(portfolio!,account.id);
+    if(!snapshot)continue;
+    result.accounts.push({id:`portfolio-cash:${account.id}`,portfolioAccountId:account.id,name:account.name,kind:account.kind as "bank"|"cash"|"wallet",openingDate:snapshot.date,openingMinor:Math.round(snapshot.value*100),openingCutoff:"start"});
+  }
+
   if (!result.categories.some(c => c.kind === "expense" && !c.archived && c.name.toLowerCase() === "commitments")) {
     let id = "expense:commitments";
     while (result.categories.some(c => c.id === id)) id += ":new";
@@ -35,6 +45,10 @@ export function entryLedger(ledger: FinanceLedger, plan?: FinancePlanning): Fina
 /** Persist only referenced plan choices, in the same atomic update as the payment. */
 export function entryDependencies(saved: FinanceLedger, choices: FinanceLedger, draft: TransactionDraft): LedgerAction[] {
   const actions: LedgerAction[] = [];
+  const accountIds=new Set([draft.accountId,draft.toAccountId,...(draft.payments??[]).map(p=>p.accountId)]);
+  for(const account of choices.accounts)
+    if(accountIds.has(account.id)&&!saved.accounts.some(a=>a.id===account.id))actions.push({type:"save_account",account});
+
   const categoryIds = new Set([draft.categoryId, ...(draft.allocations ?? []).map(a => a.categoryId)]);
   const budgetIds = new Set([draft.budgetId, ...(draft.allocations ?? []).map(a => a.budgetId)]);
   for (const category of choices.categories)
