@@ -1,4 +1,4 @@
-import { categoryAppearance } from "./category-style";
+import { LedgerCategorySettings } from "./LedgerCategorySettings";
 import { LedgerStatementImport } from "./LedgerStatementImport";
 import { LedgerHistory } from "./LedgerHistory";
 import { entryLedger, entryDependencies } from "./entry-plans";
@@ -62,7 +62,7 @@ export function LedgerWorkspace({
   const [savedNotice,setSavedNotice] = useState("");
   const from = start ?? localDate().slice(0, 7) + "-01",
     to = end ?? localDate();
-  const choices = entryLedger(ledger, data.financePlanning);
+  const choices = entryLedger(ledger, data.financePlanning, data.financePortfolio);
   const cycleId = data.financePlanning?.cycles.find(c => c.start === from && c.end === to)?.id;
   const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
   const budgetSuggestions = Object.fromEntries((data.financePlanning?.rows ?? []).filter(r => r.kind === "budget" && r.cycleId === cycleId).flatMap(r => r.categories.flatMap(name => choices.categories.filter(c => c.kind === "expense" && !c.archived && c.name === name).map(c => [c.id, `plan:${r.id}`]))));
@@ -130,17 +130,17 @@ export function LedgerWorkspace({
     >
       {mode === "settings" && <div className="space-y-4">
         <h2 className="text-2xl font-semibold">Finance Settings</h2>
-        <p className="text-base text-[#6E6358]">Manage accounts, categories and reconciliation here. Record actual money movements in Transactions.</p>
-        <div className="flex flex-wrap gap-2">{["accounts","categories","reconcile","history"].map(value=><button type="button" key={value} className={section===value?primaryClass:secondaryClass} onClick={()=>setSection(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
+        <p className="text-base text-[#6E6358]">Accounts, categories and reconciliation.</p>
+        <div className="flex flex-wrap gap-2">{["accounts","categories","reconcile","history"].map(value=><button type="button" key={value} className={`min-h-12 rounded-xl border px-4 py-2.5 text-base font-bold transition ${section===value?"border-[#D65432] bg-[#D65432] text-white shadow-sm":"border-[#DFD5C6] bg-white text-[#65594F] hover:bg-[#F3EDE3]"}`} onClick={()=>setSection(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
       </div>}
       {error && <Notice error>{error}</Notice>}
       {mode === "tracker" && <>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-xl font-semibold">Record a transaction</h2>
+          <h2 className="font-display text-2xl font-bold">Record a transaction</h2>
           <LedgerStatementImport ledger={ledger} choices={choices} commitmentIds={commitmentIds} start={from} end={to} onSave={saveBatch} />
         </div>
         {savedNotice && <Notice>{savedNotice}</Notice>}
-        {!ledger.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
+        {!choices.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
         <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
           <LedgerTransactionDialog key={`${from}:${to}:${edit?.id??"new"}:${entryVersion}`} inline ledger={choices} initial={edit??undefined} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
           <LedgerHistory ledger={ledger} start={from} end={to} onSync={onSync} onEdit={draft=>{setEdit(draft);setSavedNotice("");document.getElementById("expense-form-root")?.scrollIntoView({behavior:"smooth",block:"start"});}} onReceipt={url=>setReceipt(receiptPreviewUrl(url))} onReverse={(id,restore)=>run({type:restore?"restore_transaction":"reverse_transaction",id})} />
@@ -307,38 +307,7 @@ export function LedgerWorkspace({
           })}
         </div>
       )}
-      {section === "categories" && (
-        <div className="space-y-3">
-          <button
-            className={primaryClass}
-            onClick={() => setSetup({ entity: "category" })}
-          >
-            Add category
-          </button>
-          {ledger.categories.map((c) => (
-            <div
-              className="rounded-xl border bg-white p-3 flex flex-wrap items-center gap-2"
-              key={c.id}
-            >
-              <span className="mr-auto">
-                <span aria-hidden="true">{categoryAppearance(c).emoji} </span>{c.name} · {c.kind} {c.archived ? "(archived)" : ""}
-              </span>
-              <button
-                className={secondaryClass}
-                onClick={() => setSetup({ entity: "category", id: c.id })}
-              >
-                Edit / archive
-              </button>
-              <button
-                className={secondaryClass}
-                onClick={() => remove("category", c.id)}
-              >
-                Delete unused
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      {section === "categories" && <LedgerCategorySettings categories={ledger.categories} onAdd={()=>setSetup({entity:"category"})} onEdit={id=>setSetup({entity:"category",id})} onDelete={id=>remove("category",id)}/>}
       {section === "history" && (
         <div className="rounded-xl bg-white border p-4 space-y-3">
           <LegacyFinanceHistory data={data} update={update} />

@@ -84,3 +84,21 @@ test("account opening metadata is independent of the balance date and preserves 
  assert.equal(accountBalance(l,l.accounts[0],today),1034157);
  assert.throws(()=>apply(l,{type:"save_account",account:{...a,openedOn:"2026-12-05"}},today),/on or before/);
 });
+
+test("existing Portfolio banks are available immediately and connect atomically with their first payment",async()=>{
+ const {emptyPortfolio}=await import('../src/finance/portfolio-model.ts');
+ const {withLedger}=await import('../src/finance/ledger/workspace.ts');
+ const p=emptyPortfolio();p.accounts=[{id:'old-mae',name:'MAE daily',kind:'bank',liquid:true,maskedRef:'',vaultUrl:'',costBasis:0,planName:'',trackingFrom:today},{id:'gold',name:'Gold',kind:'gold',liquid:false,maskedRef:'',vaultUrl:'',costBasis:0,planName:'',trackingFrom:today}];
+ p.snapshots=[{id:'value',accountId:'old-mae',cycleId:'',phase:'current',date:today,value:10341.57,units:0,price:0,updatedAt:today+'T00:00:00Z'}];
+ let l=fresh();const choices=entryLedger(l,plan,p);const bank=choices.accounts.find(a=>a.portfolioAccountId==='old-mae');
+ assert.equal(bank.openingMinor,1034157);assert.equal(l.accounts.length,1);assert.equal(choices.accounts.filter(a=>a.portfolioAccountId==='gold').length,0);
+ const draft={id:'first-mae',requestId:'first-mae',kind:'expense',date:today,description:'Groceries',amountMinor:1000,accountId:bank.id,categoryId:'expense:0'};
+ const dependencies=entryDependencies(l,choices,draft);assert.equal(dependencies.filter(a=>a.type==='save_account').length,1);
+ for(const action of [...dependencies,{type:'create_transaction',draft}])l=apply(l,action,today);
+ assert.equal(accountBalance(l,l.accounts.find(a=>a.id===bank.id),today),1033157);
+ assert.equal(entryDependencies(l,entryLedger(l,plan,p),draft).filter(a=>a.type==='save_account').length,0);
+ const w=withLedger({financeLedger:l,financePortfolio:p,financePlanning:plan},l);
+ assert.equal(w.financePortfolio.accounts.filter(a=>a.id==='old-mae').length,1);
+ l=apply(l,{type:'reverse_transaction',id:draft.id},today);
+ assert.equal(accountBalance(l,l.accounts.find(a=>a.id===bank.id),today),1034157);
+});

@@ -177,7 +177,7 @@ export function StatementImport({
   const dateLabel=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"});
   return <>
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className={secondaryClass} onClick={()=>{setOpen(true);setError("");}}><Upload className="h-5 w-5" />{triggerLabel}</button>
+      <button type="button" className={triggerLabel === "Bulk Upload" ? "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-5 py-3 text-base font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2" : secondaryClass} onClick={()=>{setOpen(true);setError("");}}><Upload className="h-5 w-5" />{triggerLabel}</button>
       {status&&!open&&<p role="status" className="text-base text-[#356651]">{status}</p>}
     </div>
     {open&&<Dialog wide title="Import transactions" onClose={()=>{generation.current++;void worker.current?.terminate();worker.current=null;setBusy(false);setOpen(false);}}>

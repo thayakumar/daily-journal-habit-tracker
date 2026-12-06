@@ -40,3 +40,23 @@ test("billing frequency, start dates, and selected-cycle sync determine the exac
  const before=emptyPortfolio(),after=portfolio();
  assert.equal(synchronizePortfolioPlan(plan(),before,after,today).rows.length,2);
 });
+
+test("saved loan instalments preload once by due dates, preserve manual bills and stop future bills at payoff",()=>{
+ const p=emptyPortfolio();p.loans=[{id:"bike",name:"Bike loan",principal:5000,balance:3000,apr:5,payment:200,rateType:"reducing",asOf:"2026-11-01",nextDue:"2026-12-10",startDate:"2025-01-01",planName:""}];
+ const first=syncSubscriptionBills(plan(),p,today);
+ assert.deepEqual(first.rows.map(r=>[r.cycleId,r.amount]),[["current",200],["next",200]]);
+ assert.deepEqual(syncSubscriptionBills(first,p,today).rows,first.rows);
+ const changed=structuredClone(p);changed.loans[0].payment=250;
+ const second=syncSubscriptionBills(first,changed,today);
+ assert.equal(second.rows.find(r=>r.cycleId==="current").amount,200);
+ assert.equal(second.rows.find(r=>r.cycleId==="next").amount,250);
+ changed.debtSnapshots=[{id:"paid",loanId:"bike",cycleId:"",phase:"current",date:today,balance:0,updatedAt:today+"T00:00:00Z"}];
+ assert.deepEqual(syncSubscriptionBills(second,changed,today).rows.map(r=>r.cycleId),["current"]);
+ const manual={id:"invoice",cycleId:"current",kind:"commitment",name:"Bike loan",amount:180,categories:[],liquid:false};
+ const third=syncSubscriptionBills({...plan(),rows:[manual]},p,today);
+ assert.equal(third.rows.filter(r=>r.cycleId==="current").length,1);assert.equal(third.rows[0].amount,180);
+ p.loans[0].nextDue="2027-01-10";
+ assert.deepEqual(syncSubscriptionBills(plan(),p,today).rows.map(r=>r.cycleId),["next"]);
+ const synced=synchronizePortfolioPlan(plan(),emptyPortfolio(),p,today);
+ assert.equal(synced.rows[0].id,"portfolio:loan:bike:next");
+});

@@ -373,7 +373,7 @@ export function LedgerTransactionDialog({
             />
           )}
           {categoryRelevant && !splits.length && (
-            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-2 block text-base font-semibold text-[#5C5248]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
+            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-3 block text-lg font-bold text-[#332B25]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
             <SelectField
               label={
                 draft.kind === "income"
@@ -700,7 +700,7 @@ export function LedgerTransactionDialog({
         </div>
         {error && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={inline ? "min-h-12 w-full rounded-xl bg-[#D95D39] px-4 py-3 text-base font-semibold text-white shadow-sm hover:bg-[#C7502D] disabled:opacity-50" : primaryClass} disabled={busy || !accounts.length}>
+          <button type="submit" className={inline ? "min-h-14 w-full rounded-xl bg-gradient-to-r from-[#D65432] to-[#E96D45] px-4 py-3 text-lg font-bold text-white shadow-[0_5px_14px_#D6543230] transition hover:brightness-95 disabled:opacity-50" : primaryClass} disabled={busy || !accounts.length}>
             {busy ? "Saving transaction…" : "Save transaction"}
           </button>
           {(!inline || initial) && <button
