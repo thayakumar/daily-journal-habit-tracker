@@ -4,7 +4,7 @@ import { ClayObject, type ClayAssetName } from "./clayAssets";
 import { type Workspace } from "./model";
 export type Update = (change: (previous: Workspace) => Workspace) => void;
 export function parseNumberInput(raw: string, fallback = 0): number {
-  if (raw.trim() === "") return fallback;
+  if (raw.trim() === "") return 0;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : fallback;
 }

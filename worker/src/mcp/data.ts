@@ -2,6 +2,7 @@ import { resetFinance } from "../finance-reset.ts";
 import { financeResetError } from "../../../src/finance/reset.ts";
 import { financeRevision } from "../../../src/finance/legacy-history.ts";
 import { synchronizePortfolioPlan } from "../../../src/finance/sync-portfolio-plan.ts";
+import { syncSubscriptionBills } from "../../../src/finance/subscription-bills.ts";
 import { emptyLedger } from "../../../src/finance/ledger/model.ts";
 import {
   applyLedgerAction,
@@ -31,7 +32,6 @@ import {
   emptyPortfolio,
   portfolioTotals,
   syncPortfolioBalances,
-  syncPortfolioCommitments,
 } from "../../../src/finance/portfolio-model.ts";
 import { emptySkincare } from "../../../src/skincare/model.ts";
 import { computeFitnessOverview } from "../../../src/workspace/fitness-stats.ts";
@@ -506,6 +506,7 @@ export async function act(db: TursoClient, a: Action) {
       s.workspace.financePortfolio ?? emptyPortfolio(),
       malaysiaDate(),
     );
+    if(a.changes.some(change=>change.collection==="cycles"))s.workspace.financePlanning=syncSubscriptionBills(s.workspace.financePlanning,s.workspace.financePortfolio??emptyPortfolio(),malaysiaDate());
     for (const change of a.changes) {
       if (
         change.collection === "budget_rows" &&
@@ -597,6 +598,7 @@ export async function act(db: TursoClient, a: Action) {
         error || "Cycle ID already exists.",
       );
     planning.cycles.push(cycle);
+    s.workspace.financePlanning=syncSubscriptionBills(planning,s.workspace.financePortfolio??emptyPortfolio(),malaysiaDate(),cycle.id);
   } else if (
     a.operation === "sync_commitments" ||
     a.operation === "sync_balances"
@@ -606,11 +608,11 @@ export async function act(db: TursoClient, a: Action) {
     if (!cycle) throw new ActionError("NOT_FOUND", "Salary cycle not found.");
     s.workspace.financePlanning =
       a.operation === "sync_commitments"
-        ? syncPortfolioCommitments(
+        ? syncSubscriptionBills(
             p,
             s.workspace.financePortfolio!,
-            cycle,
             malaysiaDate(),
+            cycle.id,
           )
         : syncPortfolioBalances(p, s.workspace.financePortfolio!, cycle.id);
   } else if (a.operation === "settings") {

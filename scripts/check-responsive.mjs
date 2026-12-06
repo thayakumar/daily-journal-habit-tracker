@@ -836,6 +836,7 @@ try {
         .getByLabel("Exercise name", { exact: true })
         .fill("Dumbbell lifts");
       await page.getByLabel("Exercise weight", { exact: true }).fill("10");
+      await page.getByLabel("Number of sets", { exact: true }).fill("3");
       await page.getByLabel("Reps per set", { exact: true }).fill("12");
       await page
         .getByRole("button", { name: "Log exercise", exact: true })

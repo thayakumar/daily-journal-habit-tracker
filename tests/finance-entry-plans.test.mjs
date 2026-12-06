@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { emptyLedger, isFinanceLedger } from "../src/finance/ledger/model.ts";
 import { entryLedger, entryDependencies } from "../src/finance/ledger/entry-plans.ts";
 import { applyLedgerAction as apply } from "../src/finance/ledger/actions.ts";
-import { accountBalance, budgetResult, occurrenceResult } from "../src/finance/ledger/calculations.ts";
+import { accountBalance, budgetResult, occurrenceResult, ledgerSummary } from "../src/finance/ledger/calculations.ts";
 import { statementLedgerActions } from "../src/finance/ledger/statement-ledger.ts";
 const today = "2026-12-04";
 const plan = { defaultStartDay:26, cycles:[{id:"cycle",month:"2026-12",start:"2026-11-26",end:"2026-12-25"}], rows:[
@@ -57,4 +57,19 @@ test("updated monthly amounts refresh choices while keeping actual payments and 
  assert.equal(occurrenceResult(l,"plan:rent").outstandingMinor,4000);
  assert.equal(l.transactions.find(t=>t.id==="payment").amountMinor,6000);
  assert.ok(l.history.some(h=>h.action==="save_occurrence" || h.entity==="occurrence"));
+});
+test("a loan invoice can be paid without misclassifying principal as spending",()=>{
+ let l=fresh();
+ l=apply(l,{type:"save_account",account:{id:"loan",name:"Loan",kind:"loan",openingDate:"2026-11-26",openingMinor:50000,openingCutoff:"start"}},today);
+ const invoicePlan={...plan,rows:[{id:"instalment",cycleId:"cycle",kind:"commitment",name:"Loan bill",amount:200,categories:[],liquid:false}]};
+ const choices=entryLedger(l,invoicePlan);
+ const draft={id:"loan-payment",requestId:"loan-payment",kind:"debt_repayment",date:today,description:"Loan bill",amountMinor:20000,principalMinor:18000,feeMinor:2000,accountId:"mae",toAccountId:"loan",categoryId:choices.categories.find(c=>c.name==="Commitments").id,occurrenceId:"plan:instalment"};
+ for(const a of [...entryDependencies(l,choices,draft),{type:"create_transaction",draft}])l=apply(l,a,today);
+ assert.equal(accountBalance(l,l.accounts.find(a=>a.id==="mae"),today),80000);
+ assert.equal(accountBalance(l,l.accounts.find(a=>a.id==="loan"),today),32000);
+ assert.equal(occurrenceResult(l,"plan:instalment").outstandingMinor,0);
+ assert.equal(ledgerSummary(l,"2026-11-26",today).spendingMinor,2000);
+ l=apply(l,{type:"reverse_transaction",id:draft.id,reason:"Incorrect payment"},today);
+ assert.equal(occurrenceResult(l,"plan:instalment").outstandingMinor,20000);
+ assert.equal(accountBalance(l,l.accounts.find(a=>a.id==="mae"),today),100000);
 });

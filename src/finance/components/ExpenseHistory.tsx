@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import {
   Delete,
   Field,
@@ -431,7 +432,7 @@ export const ExpenseHistory: React.FC<ExpenseHistoryProps> = ({
               />
             </Field>
             <Field label="Transaction amount (RM)">
-              <input
+              <NumberInput
                 className={inputClass}
                 required
                 type="number"

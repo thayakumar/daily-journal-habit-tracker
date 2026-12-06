@@ -1,3 +1,4 @@
+import { NumberInput } from "./NumberInput";
 import { Dialog } from "./Dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
@@ -177,7 +178,7 @@ export function Habits({
   }, [today, week]);
 
   const [name, setName] = useState("");
-  const [interval, setIntervalDays] = useState(7);
+  const [interval, setIntervalDays] = useState(0);
   const [lastDone, setLastDone] = useState(today);
   const [dailyName, setDailyName] = useState("");
   const [color, setColor] = useState(0);
@@ -255,7 +256,7 @@ export function Habits({
             className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-3 py-2 text-xs font-semibold text-[#3B342E] shadow-xs transition duration-150 hover:bg-[#FAF7F2] active:scale-[0.98] sm:text-sm"
             onClick={() => {
               setName("");
-              setIntervalDays(7);
+              setIntervalDays(0);
               setLastDone(today);
               setAdding("routine");
             }}
@@ -396,7 +397,8 @@ export function Habits({
                 />
               </Field>
               <Field label="Every N days">
-                <input
+                <NumberInput
+                  aria-label="Every N days"
                   required
                   type="number"
                   min="1"

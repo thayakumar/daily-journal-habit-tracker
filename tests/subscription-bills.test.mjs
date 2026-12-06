@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { syncSubscriptionBills } from "../src/finance/subscription-bills.ts";
+import { emptyPortfolio } from "../src/finance/portfolio-model.ts";
+import { synchronizePortfolioPlan } from "../src/finance/sync-portfolio-plan.ts";
+const today="2026-12-06";
+const cycles=[{id:"old",month:"2026-11",start:"2026-10-26",end:"2026-11-25"},{id:"current",month:"2026-12",start:"2026-11-26",end:"2026-12-25"},{id:"next",month:"2027-01",start:"2026-12-26",end:"2027-01-25"}];
+const plan=()=>({defaultStartDay:26,cycles:structuredClone(cycles),rows:[]});
+const subscription={id:"music",name:"Music",amount:15.9,frequency:"monthly",nextDue:"2026-12-01",active:true,accountId:"",manageUrl:"",planName:"",startDate:"2026-10-01"};
+function portfolio(){return {...emptyPortfolio(),subscriptions:[structuredClone(subscription)]};}
+test("subscription charges preload current and future cycles once, without changing historical months",()=>{
+ const p=portfolio(),first=syncSubscriptionBills(plan(),p,today);
+ assert.deepEqual(first.rows.map(r=>[r.cycleId,r.amount]),[["current",15.9],["next",15.9]]);
+ assert.deepEqual(syncSubscriptionBills(first,p,today).rows,first.rows);
+ const newPlan={...first,cycles:[...first.cycles,{id:"future",month:"2027-02",start:"2027-01-26",end:"2027-02-25"}]};
+ assert.equal(syncSubscriptionBills(newPlan,p,today).rows.find(r=>r.cycleId==="future").amount,15.9);
+ const edited=structuredClone(p);edited.subscriptions[0].amount=20;
+ const next=syncSubscriptionBills(first,edited,today);
+ assert.equal(next.rows.find(r=>r.cycleId==="current").amount,15.9);
+ assert.equal(next.rows.find(r=>r.cycleId==="next").amount,20);
+ edited.subscriptions[0].active=false;
+ const stopped=syncSubscriptionBills(next,edited,today);
+ assert.deepEqual(stopped.rows.map(r=>r.cycleId),["current"]);
+});
+test("exact manually entered or adjusted invoices take priority over recurring charges",()=>{
+ const p=portfolio(),manual={id:"invoice",cycleId:"current",kind:"commitment",name:"music",amount:12,categories:[],liquid:false};
+ const result=syncSubscriptionBills({...plan(),rows:[manual]},p,today);
+ assert.equal(result.rows.filter(r=>r.cycleId==="current").length,1);
+ assert.deepEqual(result.rows.find(r=>r.id==="invoice"),manual);
+ const id="portfolio:subscription:music:next",custom={...manual,id,cycleId:"next",amount:11};
+ const overridden=syncSubscriptionBills({...plan(),rows:[custom],commitmentOverrides:[id]},p,today);
+ assert.equal(overridden.rows.find(r=>r.id===id).amount,11);
+});
+test("billing frequency, start dates, and selected-cycle sync determine the exact charge",()=>{
+ const p=portfolio();p.subscriptions[0]={...subscription,frequency:"yearly",nextDue:"2027-01-05",startDate:"2026-12-10",amount:120};
+ const yearly=syncSubscriptionBills(plan(),p,today);
+ assert.deepEqual(yearly.rows.map(r=>[r.cycleId,r.amount]),[["next",120]]);
+ const scoped=syncSubscriptionBills(plan(),portfolio(),today,"next");
+ assert.deepEqual(scoped.rows.map(r=>r.cycleId),["next"]);
+ const before=emptyPortfolio(),after=portfolio();
+ assert.equal(synchronizePortfolioPlan(plan(),before,after,today).rows.length,2);
+});

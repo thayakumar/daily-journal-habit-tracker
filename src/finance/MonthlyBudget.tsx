@@ -38,7 +38,7 @@ const TITLES: Record<PlanKind, string> = {
 };
 const SECTION_HELP: Record<PlanKind,string> = {
   income:"Expected income for this cycle. Record actual salary, hibah or other deposits in Transactions.",
-  commitment:"Expected bills, not payments. Record a payment in Transactions under Commitments to update the paid and outstanding amounts.",
+  commitment:"Your actual bills and invoices to pay this cycle. Enter the exact bill amount. Record the payment in Transactions under Commitments to mark it paid and update the paying account once.",
   budget:"Categories suggest a spending limit in the transaction form. Spent follows the limit selected on each actual payment. Choose a budget when importing if those payments use an allowance.",
   balance:"Dated account balances, separate from monthly income and spending. Use Portfolio to manage accounts and record their values.",
 };
@@ -486,7 +486,7 @@ export function MonthlyBudget({
                           <tr className="text-left text-base text-[#8C8073]">
                             <th className="pb-3">Name</th>
                             <th className="pb-3 text-right">
-                              {kind === "budget" ? "Spending limit" : kind === "commitment" ? "Expected payment" : "Amount"}
+                              {kind === "budget" ? "Spending limit" : kind === "commitment" ? "Bill amount" : "Amount"}
                             </th>
                             {kind === "budget" && (
                               <>
@@ -516,8 +516,11 @@ export function MonthlyBudget({
                                     {row.name}
                                     {kind === "commitment" && data.financeLedger && (() => {
                                       const id = `plan:${row.id}`;
-                                      const paid = data.financeLedger.occurrences.some(o => o.id === id) ? occurrenceResult(data.financeLedger, id).paidMinor / 100 : 0;
-                                      return <span className="block text-base font-normal text-[#356651]">Paid {money(paid)} · outstanding {money(Math.max(0, row.amount - paid))}</span>;
+                                      const paid = data.financeLedger.occurrences.some(o => o.id === id) ? occurrenceResult(data.financeLedger, id).paidMinor : 0;
+                                      const bill = Math.round(row.amount * 100);
+                                      const label = bill === 0 && paid === 0 ? "No payment due" : paid === 0 ? "Unpaid" : paid < bill ? `Part paid · ${money((bill - paid) / 100)} left` : paid === bill ? "Paid" : `Overpaid by ${money((paid - bill) / 100)}`;
+                                      const tone = paid > bill ? "text-red-800 bg-red-50" : paid >= bill ? "text-[#356651] bg-[#EEF5F0]" : "text-amber-800 bg-amber-50";
+                                      return <span className={`mt-1 inline-flex rounded-lg px-2 py-1 text-base font-normal ${tone}`}>{label}</span>;
                                     })()}
                                     {kind === "balance" && (
                                       <span className="block text-base font-normal text-[#8C8073]">

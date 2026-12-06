@@ -1,3 +1,4 @@
+import { NumberInput } from "./NumberInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, Dumbbell } from "lucide-react";
 import { isConfigured } from "../lib/sheets-api";
@@ -50,7 +51,7 @@ function SetNumberInput({
   }
 
   return (
-    <input
+    <NumberInput
       aria-label={label}
       type="number"
       min="0"
@@ -90,10 +91,10 @@ export function Fitness({
 
   const [exercise, setExercise] = useState("");
   const [type, setType] = useState<"strength" | "cardio">("strength");
-  const [count, setCount] = useState(3);
+  const [count, setCount] = useState(0);
   const [weight, setWeight] = useState("");
   const [unit, setUnit] = useState<"kg" | "lb">("kg");
-  const [reps, setReps] = useState("10");
+  const [reps, setReps] = useState("");
   const [minutes, setMinutes] = useState("");
   const [distance, setDistance] = useState("");
   const [notes, setNotes] = useState("");
@@ -331,7 +332,7 @@ export function Fitness({
           </div>
           <label className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[#5C5248]">
             <span>Weekly target</span>
-            <input
+            <NumberInput
               aria-label="Weekly training-day target"
               className="min-h-9 w-16 rounded-xl border border-[#DFD5C6] bg-white px-2.5 py-1 text-center text-xs font-bold tabular-nums text-[#24201D] outline-none focus:border-[#D95D39] focus:ring-2 focus:ring-[#FBECE7]"
               type="number"
@@ -604,7 +605,7 @@ export function Fitness({
           {type === "strength" ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Field label="Number of sets">
-                <input
+                <NumberInput
                   aria-label="Number of sets"
                   required
                   type="number"
@@ -619,7 +620,7 @@ export function Fitness({
                 />
               </Field>
               <Field label="Reps per set">
-                <input
+                <NumberInput
                   aria-label="Reps per set"
                   required
                   type="number"
@@ -631,7 +632,7 @@ export function Fitness({
                 />
               </Field>
               <Field label="Weight (optional)">
-                <input
+                <NumberInput
                   aria-label="Exercise weight"
                   type="number"
                   min="0"
@@ -657,7 +658,7 @@ export function Fitness({
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <Field label="Duration (minutes)">
-                <input
+                <NumberInput
                   aria-label="Cardio duration"
                   required
                   type="number"
@@ -669,7 +670,7 @@ export function Fitness({
                 />
               </Field>
               <Field label="Distance (km, optional)">
-                <input
+                <NumberInput
                   aria-label="Cardio distance"
                   type="number"
                   min="0"

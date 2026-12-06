@@ -154,6 +154,16 @@ test("final loan commitment is capped and monthly dates retain the original 31st
     customized,
   );
 });
+test("loan forecasts and subscription changes never overwrite an owner-entered invoice", () => {
+  const before=emptyPortfolio();
+  const planning={defaultStartDay:27,cycles:[cycle],rows:[{id:"invoice",cycleId:cycle.id,kind:"commitment",name:"Exact invoice",amount:123.45,categories:[],liquid:false}]};
+  const after={...before,loans:[{...loan,planName:"Exact invoice",payment:999}],subscriptions:[{id:"subscription",name:"Subscription",amount:50,frequency:"monthly",nextDue:cycle.start,startDate:cycle.start,active:true,accountId:"",manageUrl:"",planName:"Exact invoice"}]};
+  const result=synchronizePortfolioPlan(planning,before,after,cycle.start);
+  assert.deepEqual(result.rows,planning.rows);
+  assert.equal(result.rows[0].amount,123.45);
+  const removed=synchronizePortfolioPlan(result,after,before,cycle.start);
+  assert.deepEqual(removed.rows,planning.rows);
+});
 test("goal recommendation and same-day corrected valuation use consistent schedules", () => {
   const p = emptyPortfolio(),
     goal = {

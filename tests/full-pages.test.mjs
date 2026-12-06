@@ -98,6 +98,7 @@ test("every remaining page writes its own table through the actual Apps Script c
       app.root.findByProps({ placeholder: "Change bedsheets" }),
       "QA recurring",
     );
+    await change(app.root.findAllByType("input").find(n=>n.props["aria-label"]==="Every N days"),"7");
     await submit(app.root.findByProps({ placeholder: "Change bedsheets" }));
     await settle();
     assert.equal(backend.sheets.get("HabitReminders").grid[1][1], "09:15");
@@ -143,6 +144,8 @@ test("every remaining page writes its own table through the actual Apps Script c
       app.root.findByProps({ "aria-label": "Exercise weight" }),
       "10",
     );
+    await change(app.root.findByProps({ "aria-label": "Number of sets" }),"3");
+    await change(app.root.findByProps({ "aria-label": "Reps per set" }),"10");
     await submit(app.root.findByProps({ "aria-label": "Exercise name" }));
     await settle();
     assert.equal(backend.get().workspace.workoutSets.length, 3);

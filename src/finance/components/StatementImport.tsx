@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "../../workspace/Dialog";
 import {
@@ -203,7 +204,7 @@ export function StatementImport({
             return <section key={r.id} className={`rounded-2xl border p-4 ${r.selected?"border-[#E1A58F] bg-[#FFF9F5]":"border-[#E7DDD0] bg-white"}`}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Date"><input aria-label={`Date · row ${i+1}`} className={inputClass} type="date" value={r.date} onChange={e=>edit(r.id,"date",e.target.value)} /></Field>
-                <Field label="Amount (RM)"><input aria-label={`Amount · row ${i+1}`} className={inputClass} inputMode="decimal" type="number" min="0.01" step="0.01" value={r.amount} onChange={e=>edit(r.id,"amount",e.target.value)} /></Field>
+                <Field label="Amount (RM)"><NumberInput aria-label={`Amount · row ${i+1}`} className={inputClass} inputMode="decimal" type="number" min="0.01" step="0.01" value={r.amount} onChange={e=>edit(r.id,"amount",e.target.value)} /></Field>
                 <div className="sm:col-span-2"><Field label="Description"><input aria-label={`Description · row ${i+1}`} className={inputClass} value={r.item} onChange={e=>edit(r.id,"item",e.target.value)} /></Field></div>
                 <div className="sm:col-span-2"><Field label="Category"><select aria-label={`Category · row ${i+1}`} className={inputClass} value={r.category} onChange={e=>edit(r.id,"category",e.target.value)}><option value="">Choose category</option>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></Field></div>
                 {r.category.toLowerCase()==="commitments"&&<div className="sm:col-span-2"><Field label="Commitment"><select aria-label={`Commitment · row ${i+1}`} className={inputClass} value={r.commitmentId??""} onChange={e=>edit(r.id,"commitmentId",e.target.value)}><option value="">Choose commitment</option>{commitments.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></div>}

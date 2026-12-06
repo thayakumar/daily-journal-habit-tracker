@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import type { ReactNode } from "react";
 import { Field, inputClass } from "../../workspace/ui";
 import { InfoButton } from "../components/InfoButton";
@@ -29,7 +30,7 @@ export function MoneyField({
 }) {
   return (
     <Field label={label}>
-      <input
+      <NumberInput
         aria-label={label}
         className={inputClass}
         type="number"

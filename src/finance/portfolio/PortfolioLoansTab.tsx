@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Card,
@@ -5,25 +6,19 @@ import {
   Field,
   inputClass,
   parseNumberInput,
-  primaryClass,
   secondaryClass,
   type Update,
 } from "../../workspace/ui";
-import { emptyPlanning, money, type FinanceCycle } from "../planning";
+import { money, type FinanceCycle } from "../planning";
 import {
   loanCurrentBalance,
   loanForecast,
-  syncPortfolioCommitments,
   type FinancePortfolio,
 } from "../portfolio-model";
 import type { PortfolioDraft, PortfolioEntity } from "./fields";
 
 export function PortfolioLoansTab({
   p,
-  cycle,
-  today,
-  update,
-  onNotice,
   onOpen,
   renderAction,
   renderAdd,
@@ -59,7 +54,7 @@ export function PortfolioLoansTab({
       >
         <div className="mb-5 max-w-xs">
           <Field label="Extra monthly payment for comparison (RM)">
-            <input
+            <NumberInput
               aria-label="Extra loan payment"
               type="number"
               min="0"
@@ -161,32 +156,7 @@ export function PortfolioLoansTab({
           </div>
         )}
       </Card>
-      <Card
-        title="Monthly commitments"
-        subtitle="Sync scheduled charges into the selected current/future cycle. Historical commitments stay unchanged. Stable links prevent duplicates."
-      >
-        <button
-          type="button"
-          disabled={!cycle || cycle.end < today}
-          className={primaryClass}
-          onClick={() => {
-            if (cycle) {
-              update((s) => ({
-                ...s,
-                financePlanning: syncPortfolioCommitments(
-                  s.financePlanning ?? emptyPlanning(),
-                  p,
-                  cycle,
-                  today,
-                ),
-              }));
-              onNotice("Scheduled commitments updated for this cycle only.");
-            }
-          }}
-        >
-          Sync cycle commitments
-        </button>
-      </Card>
+
     </>
   );
 }

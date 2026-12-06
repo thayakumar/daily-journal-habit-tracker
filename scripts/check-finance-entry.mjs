@@ -22,6 +22,12 @@ try {
  assert.equal(await page.getByRole('button',{name:'Accounts',exact:true}).count(),0);
  assert.equal(await page.getByRole('button',{name:/advanced entry/i}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Bulk Upload',exact:true}).evaluate(el=>el.closest('details')===null),true);
+ await page.getByRole('tab',{name:'Monthly Budget',exact:true}).click();
+ const bills=page.getByRole('table',{name:'Fixed commitments',exact:true});
+ await bills.getByRole('columnheader',{name:'Bill amount',exact:true}).waitFor();
+ assert.equal(await bills.getByRole('columnheader',{name:'Expected payment',exact:true}).count(),0);
+ assert.match(await bills.getByRole('row').filter({hasText:'Rent'}).innerText(),/Unpaid/);
+ await page.getByRole('tab',{name:'Transactions',exact:true}).click();
  const entry=page.locator('#expense-form-root');
  assert.ok(await entry.getByLabel('Transaction type').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
  const category=entry.getByRole('group',{name:'Expense category',exact:true});
@@ -47,7 +53,8 @@ try {
  await entry.getByRole('button',{name:'Save transaction',exact:true}).click();
  await page.getByRole('row').filter({hasText:'Rent'}).waitFor();
  await page.getByRole('tab',{name:'Monthly Budget',exact:true}).click();
- await page.getByText('Paid RM 60.00 · outstanding RM 40.00',{exact:true}).waitFor();
+ await page.getByRole('columnheader',{name:'Bill amount',exact:true}).waitFor();
+ await page.getByText('Part paid · RM 40.00 left',{exact:true}).waitFor();
  const budgetRow=page.getByRole('table',{name:'Spending budgets'}).getByRole('row').filter({hasText:'Daily shopping'});
  assert.match(await budgetRow.innerText(),/30\.00/);assert.match(await budgetRow.innerText(),/270\.00/);
  await page.getByRole('tab',{name:'Transactions',exact:true}).click();
@@ -82,6 +89,16 @@ try {
  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`work/quick-finance/quick-${width}.png`,fullPage:true});}
  await page.getByRole('tab',{name:'Finance Settings',exact:true}).click();
  assert.match(await page.locator('body').innerText(),/MAE · RM\s*885\.01/);
+ await page.getByRole('tab',{name:'Transactions',exact:true}).click();
+ await entry.getByRole('group',{name:'Expense category',exact:true}).getByRole('button',{name:'Commitments',exact:true}).click();
+ await entry.getByLabel('Which monthly commitment?').selectOption('plan:rent');
+ assert.equal(await entry.getByLabel('Transaction amount (RM)',{exact:true}).inputValue(),'20.00');
+ await entry.getByRole('button',{name:'Save transaction',exact:true}).click();
+ await page.getByRole('heading',{name:'New transaction',exact:true}).waitFor();
+ await page.getByRole('tab',{name:'Monthly Budget',exact:true}).click();
+ const paidBill=page.getByRole('table',{name:'Fixed commitments',exact:true}).getByRole('row').filter({hasText:'Rent'});
+ await paidBill.getByText('Paid',{exact:true}).waitFor();
+ assert.match(await paidBill.innerText(),/100\.00/);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({singleEntry:true,expense:true,income:true,circularSelection:true,deleteImportRow:true,hibah:true,partialCommitment:true,currentImportCategories:true,bulkCommitment:true,monthlyBudgetMatches:true,editing:true,viewports:[320,390,768,1440],productionRequests:0}));
 } finally {await browser?.close();server.kill();}

@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import { Dialog } from "../../workspace/Dialog";
 import { Field, inputClass, primaryClass } from "../../workspace/ui";
 import { money, type FinanceCycle, type FinancePlanning } from "../planning";
@@ -80,7 +81,8 @@ export function PortfolioEditorDialog({
                 onChange={(e) => onChangeDraft(f.key, e.target.checked)}
               />
             ) : (
-              <input
+              <NumberInput
+                showZero={isEditing}
                 aria-label={f.label}
                 required={!f.optional}
                 type={f.type ?? "text"}

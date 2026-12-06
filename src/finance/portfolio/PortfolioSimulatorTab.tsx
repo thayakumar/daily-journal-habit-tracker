@@ -1,3 +1,4 @@
+import { NumberInput } from "../../workspace/NumberInput";
 import { useMemo, useState } from "react";
 import { Card, Field, inputClass, parseNumberInput } from "../../workspace/ui";
 import type { FinanceExpense } from "../../workspace/model";
@@ -32,12 +33,12 @@ export function PortfolioSimulatorTab({
 }) {
   const [sim, setSim] = useState({
     method: "cash",
-    amount: 1000,
+    amount: 0,
     deposit: 0,
-    apr: 5,
-    months: 12,
+    apr: 0,
+    months: 0,
     rateType: "reducing",
-    reserve: 3000,
+    reserve: 0,
     accountId: "",
     goalId: "",
   });
@@ -124,7 +125,7 @@ export function PortfolioSimulatorTab({
           </select>
         </Field>
         <Field label="Purchase price (RM)">
-          <input
+          <NumberInput
             aria-label="Simulation price"
             type="number"
             min="0"
@@ -153,7 +154,7 @@ export function PortfolioSimulatorTab({
           </select>
         </Field>
         <Field label="Emergency reserve floor (RM)">
-          <input
+          <NumberInput
             aria-label="Simulation reserve"
             type="number"
             min="0"
@@ -167,7 +168,7 @@ export function PortfolioSimulatorTab({
         {sim.method === "loan" && (
           <>
             <Field label="Deposit (RM)">
-              <input
+              <NumberInput
                 aria-label="Simulation deposit"
                 type="number"
                 min="0"
@@ -184,7 +185,7 @@ export function PortfolioSimulatorTab({
               />
             </Field>
             <Field label="Annual interest (%)">
-              <input
+              <NumberInput
                 aria-label="Simulation interest"
                 type="number"
                 min="0"
@@ -198,7 +199,7 @@ export function PortfolioSimulatorTab({
               />
             </Field>
             <Field label="Term (months)">
-              <input
+              <NumberInput
                 aria-label="Simulation term"
                 type="number"
                 min="1"

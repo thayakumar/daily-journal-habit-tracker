@@ -375,9 +375,7 @@ try {
       await fill("Subscription start date", current.start);
       await fill("Next renewal date", current.start);
       await save("subscription");
-      await page
-        .getByRole("button", { name: "Sync cycle commitments", exact: true })
-        .click();
+      assert.equal(await page.getByRole("button",{name:"Sync cycle commitments",exact:true}).count(),0);
       await section("goals");
       await page.getByRole("button", { name: "Add goal", exact: true }).click();
       await fill("Name", "QA Goal");
@@ -430,7 +428,7 @@ try {
           ).amount,
         1000,
       );
-      assert.ok(
+      assert.equal(
         backend
           .get()
           .workspace.financePlanning.rows.some(
@@ -439,6 +437,8 @@ try {
               r.name === "QA Annual" &&
               r.amount === 120,
           ),
+        true,
+        "Subscription charges must preload into the applicable salary cycle",
       );
       const beforeSimulation = JSON.stringify(stored),
         beforeWrites = writes;
