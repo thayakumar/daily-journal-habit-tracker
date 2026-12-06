@@ -100,45 +100,28 @@ export function getPortfolioFields(
   if (entity === "accounts")
     return [
       basicName,
-      {
-        key: "trackingFrom",
-        label: "Track this account from",
-        type: "date",
-        hint: "New accounts are excluded from earlier cycles unless you add historical balances.",
-      },
+      ...(!["bank","cash","wallet"].includes(String(d.kind)) ? [{key:"trackingFrom",label:"Track value from",type:"date" as const}] : []),
       { key:"closedOn",label:"Closed on (optional; final zero balance required)",type:"date",optional:true,hint:"Keep history and stop requesting balances for cycles after closure."},
       { key: "kind", label: "Account type", options: KINDS },
       { key: "liquid", label: "Available as liquid funds", type: "checkbox" },
-      {
+      ...(["bank","cash","wallet"].includes(String(d.kind)) && d.setupBalance ? [
+        {key:"initialBalance",label:"Current balance (RM)",type:"number" as const,min:0,step:"0.01"},
+        {key:"balanceDate",label:"Balance as of",type:"date" as const},
+      ] : []),
+      ...(["gold","investment","other"].includes(String(d.kind)) ? [{
         key: "costBasis",
         optional: true,
         label: "Recorded purchase cost (RM)",
-        type: "number",
+        type: "number" as const,
         min: 0,
         step: "0.01",
         hint: "Optional purchase cost; leave blank if not tracked.",
-      },
-      {
-        key: "planName",
-        label: "Link an existing monthly balance",
-        optional: true,
-        options: [
-          { value: "", label: "No existing row to replace" },
-          ...plan.rows
-            .filter(
-              (r) =>
-                r.cycleId === cycle?.id &&
-                r.kind === "balance" &&
-                !r.id.startsWith("portfolio:"),
-            )
-            .map((r) => ({ value: r.name, label: r.name })),
-        ],
-      },
+      }] : []),
     ];
 
   if (entity === "snapshots")
     return [
-      account,
+      {...account,options:[EMPTY_OPTION,...p.accounts.filter(a=>!["bank","cash","wallet"].includes(a.kind) || (a.id===d.accountId && p.snapshots.some(s=>s.id===d.id))).map(a=>({value:a.id,label:a.name}))]},
       phase,
       date,
       ...(p.accounts.find((a) => a.id === d.accountId)?.kind === "gold"
@@ -271,17 +254,6 @@ export function getPortfolioFields(
       { key: "startDate", label: "Loan start date", type: "date" },
       { key: "asOf", label: "Opening baseline as of", type: "date" },
       { key: "nextDue", label: "Next payment due", type: "date" },
-      {
-        key: "planName",
-        label: "Link an existing monthly commitment",
-        optional: true,
-        options: [
-          { value: "", label: "No existing row to replace" },
-          ...plan.rows
-            .filter((r) => r.cycleId === cycle?.id && r.kind === "commitment")
-            .map((r) => ({ value: r.name, label: r.name })),
-        ],
-      },
     ];
 
   if (entity === "debtSnapshots")
@@ -384,7 +356,7 @@ export function defaultPortfolioDraft(
     },
     snapshots: {
       id: uid(),
-      accountId: p.accounts[0]?.id ?? "",
+      accountId: p.accounts.find(a=>!["bank","cash","wallet"].includes(a.kind))?.id ?? "",
       cycleId: "",
       phase: "current",
       date: today,

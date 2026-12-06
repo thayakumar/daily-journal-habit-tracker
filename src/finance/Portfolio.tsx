@@ -1,3 +1,6 @@
+import { withLedger } from "./ledger/workspace";
+import { applyLedgerAction } from "./ledger/actions";
+import { emptyLedger, parseMoneyMinor, type LedgerAccount } from "./ledger/model";
 import { ledgerSummary } from "./ledger/calculations";
 import { financeRevision } from "./legacy-history";
 import { synchronizePortfolioPlan } from "./sync-portfolio-plan";
@@ -114,6 +117,7 @@ export function Portfolio({
         ...defaultPortfolioDraft(entity, p, today),
         ...existing,
         ...seed,
+        ...(entity === "accounts" ? {setupBalance: !existing || !data.financeLedger?.accounts.some(a=>a.portfolioAccountId === (existing as {id?:string}|undefined)?.id),initialBalance:"",balanceDate:today} : {}),
       },
     });
   }
@@ -138,7 +142,7 @@ export function Portfolio({
     setError("");
   }
 
-  function commit(next: FinancePortfolio) {
+  function commit(next: FinancePortfolio, account?: LedgerAccount) {
     if (!isFinancePortfolio(next))
       throw new Error(
         "Check required fields, unique records, account references, dates and amounts. Only masked bank references and safe password-manager links are accepted.",
@@ -151,6 +155,8 @@ export function Portfolio({
       today,
     );
     if (message) throw new Error(message);
+    const linked = account ? withLedger({...data,financePortfolio:next}, applyLedgerAction(data.financeLedger ?? emptyLedger(), {type:"save_account",account}, today)) : undefined;
+    if(linked)next=linked.financePortfolio!;
     const revision = financeRevision("portfolio", "portfolio", p, next);
     update((s) => {
       const basePlan = s.financePlanning ?? emptyPlanning();
@@ -160,12 +166,13 @@ export function Portfolio({
         next,
         today,
       );
-      return {
+      const result = {
         ...s,
         financePortfolio: next,
         financeLegacyHistory: [...(s.financeLegacyHistory ?? []), revision],
         financePlanning: synced,
       };
+      return linked ? {...result,financeLedger:linked.financeLedger} : result;
     });
   }
 
@@ -326,6 +333,14 @@ export function Portfolio({
         return;
       }
     }
+    let account: LedgerAccount | undefined;
+    if(entity === "accounts" && d.setupBalance && ["bank","cash","wallet"].includes(String(d.kind))) {
+      if(String(d.initialBalance??"").trim()==="") {setError("Enter the current account balance.");return;}
+      d.trackingFrom=String(d.balanceDate);
+      try {account={id:`portfolio-cash:${d.id}`,portfolioAccountId:String(d.id),name:String(d.name),kind:d.kind as LedgerAccount["kind"],openingMinor:parseMoneyMinor(String(d.initialBalance)),openingDate:String(d.balanceDate),openingCutoff:"start"};}
+      catch(e){setError(e instanceof Error ? e.message : "Check the current balance.");return;}
+    }
+    delete d.setupBalance;delete d.initialBalance;delete d.balanceDate;
     const next = {
       ...p,
       [entity]: [
@@ -334,7 +349,7 @@ export function Portfolio({
       ],
     } as FinancePortfolio;
     try {
-      commit(next);
+      commit(next, account);
       setEditor(null);
       setNotice(`Saved ${ENTITY_NAMES[entity]}.`);
     } catch (e) {

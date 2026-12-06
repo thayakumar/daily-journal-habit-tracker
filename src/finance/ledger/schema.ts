@@ -34,6 +34,7 @@ export const ledgerActionSchema = z.discriminatedUnion("type", [
         "receivable",
         "other",
       ]),
+      openedOn: date.optional(),
       openingDate: date,
       openingMinor: minor,
       openingCutoff: z.enum(["start", "end"]),

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createWorkspace, isWorkspace } from "../src/workspace/model.ts";
 import { freshFinance, financeResetError, financeStartsOn } from "../src/finance/reset.ts";
 import { mergeWorkspaces } from "../src/workspace/merge.ts";
+import { withLedger } from "../src/finance/ledger/workspace.ts";
 import { mcpFixture } from "./mcp-fixture.mjs";
 import { TursoClient } from "../worker/src/turso.ts";
 import { resetFinance } from "../worker/src/finance-reset.ts";
@@ -54,15 +55,15 @@ test("editing the initial salary cycle moves the entry cutoff without changing t
   w.financePlanning.cycles = [];
   assert.equal(financeStartsOn(w), "2026-12-01");
 });
-test("Worker accepts an opening balance on the edited cycle start and rejects the previous day", async () => {
-  for (const [date, allowed] of [["2026-11-26", true], ["2026-11-25", false]]) {
+test("Worker accepts account balance anchors independently of salary-cycle and reset dates", async () => {
+  for (const [date, allowed] of [["2026-11-26", true], ["2026-10-29", true]]) {
     const f = mcpFixture(), w = freshFinance(createWorkspace(), marker);
     f.seed(w);
     w.financePlanning.cycles[0].start = "2026-11-26";
     w.financeLedger.accounts.push({ id: "bank", name: "Bank", kind: "bank", openingDate: date, openingMinor: 100000, openingCutoff: "start" });
     const result = await (await f.request(new Request("https://api.test/", {
       method: "POST",
-      body: JSON.stringify({ action: "saveWorkspace", data: w, baseRevision: "workspace-1", financeResetId: marker.id }),
+      body: JSON.stringify({ action: "saveWorkspace", data: withLedger(w,w.financeLedger), baseRevision: "workspace-1", financeResetId: marker.id }),
     }))).json();
     assert.equal(result.success, allowed, JSON.stringify(result));
     if (!allowed) assert.match(result.error, /2026-11-26/);
@@ -215,4 +216,13 @@ test('reset requires an explicit client acknowledgement and ignores JSON propert
  const oldClient=await(await request({data:fresh})).json();assert.equal(oldClient.code,'CONFLICT');
  const reordered={...fresh,financeReset:{startsOn:marker.startsOn,id:marker.id,at:marker.at}};
  const supported=await(await request({data:reordered,financeResetId:marker.id})).json();assert.equal(supported.success,true);
+});
+
+test("Worker accepts an existing loan and dated balances before the first salary cycle", async () => {
+  const f=mcpFixture(),w=freshFinance(createWorkspace(),marker);f.seed(w);
+  w.financePortfolio.loans.push({id:"old-loan",name:"Bike loan",principal:10000,balance:6000,apr:5,payment:200,rateType:"reducing",asOf:"2026-10-29",nextDue:"2026-12-15",planName:"",startDate:"2024-10-29"});
+  w.financePortfolio.debtSnapshots.push({id:"baseline",loanId:"old-loan",cycleId:"",phase:"current",date:"2026-10-29",balance:6000,updatedAt:marker.at});
+  const result=await (await f.request(new Request("https://api.test/",{method:"POST",body:JSON.stringify({action:"saveWorkspace",data:w,baseRevision:"workspace-1",financeResetId:marker.id})}))).json();
+  assert.equal(result.success,true,JSON.stringify(result));
+  f.db.close();
 });

@@ -73,3 +73,14 @@ test("a loan invoice can be paid without misclassifying principal as spending",(
  assert.equal(occurrenceResult(l,"plan:instalment").outstandingMinor,20000);
  assert.equal(accountBalance(l,l.accounts.find(a=>a.id==="mae"),today),100000);
 });
+
+test("account opening metadata is independent of the balance date and preserves existing cutoff rules",()=>{
+ let l=apply(emptyLedger(),{type:"save_account",account:{id:"bank",name:"Old bank",kind:"bank",openedOn:"2020-10-29",openingDate:today,openingMinor:1034157,openingCutoff:"end"}},today);
+ assert.equal(isFinanceLedger(l),true);
+ assert.equal(accountBalance(l,l.accounts[0],today),1034157);
+ const a=l.accounts[0];
+ l=apply(l,{type:"save_account",account:{...a,name:"Renamed bank",openedOn:"2019-10-29"}},today);
+ assert.equal(l.accounts[0].openingCutoff,"end");assert.equal(l.accounts[0].openingDate,today);
+ assert.equal(accountBalance(l,l.accounts[0],today),1034157);
+ assert.throws(()=>apply(l,{type:"save_account",account:{...a,openedOn:"2026-12-05"}},today),/on or before/);
+});

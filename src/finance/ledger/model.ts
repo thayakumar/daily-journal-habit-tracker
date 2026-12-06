@@ -26,6 +26,8 @@ export interface LedgerAccount {
   id: string;
   name: string;
   kind: LedgerAccountKind;
+  /** Bank/investment account creation date; separate from the balance anchor. */
+  openedOn?: string;
   openingDate: string;
   openingMinor: number;
   openingCutoff: "start" | "end";
@@ -272,6 +274,7 @@ export function isFinanceLedger(value: unknown): value is FinanceLedger {
       (a) =>
         typeof a.name === "string" &&
         ledgerDate(a.openingDate) &&
+        (!a.openedOn || (ledgerDate(a.openedOn) && a.openedOn <= a.openingDate)) &&
         integer(a.openingMinor) &&
         ["start", "end"].includes(a.openingCutoff) &&
         [
