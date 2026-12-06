@@ -391,6 +391,7 @@ try {
       await page
         .getByLabel("Account", { exact: true })
         .selectOption({ label: "QA Cash" });
+      assert.equal(Number(await page.getByLabel("Amount (RM)",{exact:true}).inputValue()),1000);
       await fill("Amount (RM)", 1100);
       await page
         .getByRole("button", { name: "Save goal allocation", exact: true })

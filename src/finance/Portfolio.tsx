@@ -1,3 +1,4 @@
+import { availableGoalFunds } from "./goal-allocation";
 import { withLedger } from "./ledger/workspace";
 import { applyLedgerAction } from "./ledger/actions";
 import { emptyLedger, parseMoneyMinor, type LedgerAccount } from "./ledger/model";
@@ -111,20 +112,20 @@ export function Portfolio({
     seed: PortfolioDraft = {},
   ) {
     setError("");
-    setEditor({
-      entity,
-      draft: {
-        ...defaultPortfolioDraft(entity, p, today),
-        ...existing,
-        ...seed,
-        ...(entity === "accounts" ? {setupBalance: !existing || !data.financeLedger?.accounts.some(a=>a.portfolioAccountId === (existing as {id?:string}|undefined)?.id),initialBalance:"",balanceDate:today} : {}),
-      },
-    });
+    const draft: PortfolioDraft = {
+      ...defaultPortfolioDraft(entity, p, today),
+      ...existing,
+      ...seed,
+      ...(entity === "accounts" ? {setupBalance: !existing || !data.financeLedger?.accounts.some(a=>a.portfolioAccountId === (existing as {id?:string}|undefined)?.id),initialBalance:"",balanceDate:today} : {}),
+    };
+    if(entity === "allocations" && !existing) draft.amount=availableGoalFunds(p,String(draft.accountId??""),String(draft.id));
+    setEditor({entity,draft});
   }
 
   function changeDraft(key: string, value: string | boolean) {
     if (!editor) return;
     const d = { ...editor.draft, [key]: value };
+    if(editor.entity === "allocations" && key === "accountId") d.amount=availableGoalFunds(p,String(value),String(d.id));
     if (editor.entity === "accounts" && key === "kind")
       d.liquid = ["bank", "cash", "wallet"].includes(String(value));
     if (key === "phase") {

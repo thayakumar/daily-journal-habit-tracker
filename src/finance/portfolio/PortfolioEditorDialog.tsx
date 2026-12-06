@@ -82,7 +82,7 @@ export function PortfolioEditorDialog({
               />
             ) : (
               <NumberInput
-                showZero={isEditing}
+                showZero={isEditing || editor.entity === "allocations"}
                 aria-label={f.label}
                 required={!f.optional}
                 type={f.type ?? "text"}
