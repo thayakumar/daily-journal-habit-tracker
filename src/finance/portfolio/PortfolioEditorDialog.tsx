@@ -91,8 +91,7 @@ export function PortfolioEditorDialog({
                 min={f.min}
                 max={f.max}
                 step={f.step}
-                maxLength={f.key === "maskedRef" ? 4 : 200}
-                pattern={f.key === "maskedRef" ? "[0-9]{4}" : undefined}
+                maxLength={200}
                 onChange={(e) => onChangeDraft(f.key, e.target.value)}
               />
             )}{" "}

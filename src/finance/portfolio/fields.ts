@@ -110,19 +110,6 @@ export function getPortfolioFields(
       { key: "kind", label: "Account type", options: KINDS },
       { key: "liquid", label: "Available as liquid funds", type: "checkbox" },
       {
-        key: "maskedRef",
-        label: "Account reference · last 4 digits only",
-        optional: true,
-        hint: "Store the last four digits, not a full account number or banking password.",
-      },
-      {
-        key: "vaultUrl",
-        label: "Password manager item link (HTTPS)",
-        type: "url",
-        optional: true,
-        hint: "A reference to your password manager only. Never paste a password, PIN, OTP or access token.",
-      },
-      {
         key: "costBasis",
         optional: true,
         label: "Recorded purchase cost (RM)",
