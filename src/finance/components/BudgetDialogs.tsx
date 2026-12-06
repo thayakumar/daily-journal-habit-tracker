@@ -1,3 +1,5 @@
+import { CategoryChoice } from "../ledger/CategoryChoice";
+import type { LedgerCategory } from "../ledger/model";
 import { NumberInput } from "../../workspace/NumberInput";
 import { financeRevision } from "../legacy-history";
 import { syncSubscriptionBills } from "../subscription-bills";
@@ -311,6 +313,7 @@ export function PlanRowDialog({
   selectedId,
   plan,
   categories,
+  categoryStyles = [],
   update,
   onClose,
 }: {
@@ -318,6 +321,7 @@ export function PlanRowDialog({
   selectedId: string;
   plan: FinancePlanning;
   categories: string[];
+  categoryStyles?: LedgerCategory[];
   update: Update;
   onClose: () => void;
 }) {
@@ -419,27 +423,8 @@ export function PlanRowDialog({
             <legend className="mb-2 text-base font-medium text-[#62584E]">
               Expense categories
             </legend>
-            <div className="space-y-2">
-              {categories.map((category) => (
-                <label
-                  key={category}
-                  className="flex items-center gap-3 rounded-xl border border-[#EFE8DC] p-3 text-base text-[#62584E]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedCategories.has(category)}
-                    onChange={(e) =>
-                      setRowDialog({
-                        ...rowDialog,
-                        categories: e.target.checked
-                          ? [...rowDialog.categories, category]
-                          : rowDialog.categories.filter((c) => c !== category),
-                      })
-                    }
-                  />
-                  <span className="break-words">{category}</span>
-                </label>
-              ))}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+              {categories.map(name=><CategoryChoice key={name} category={categoryStyles.find(c=>c.name===name&&c.kind==="expense"&&!c.archived)??{name}} multiple selected={selectedCategories.has(name)} onChange={()=>setRowDialog({...rowDialog,categories:selectedCategories.has(name)?rowDialog.categories.filter(c=>c!==name):[...rowDialog.categories,name]})}/>)}
             </div>
           </fieldset>
         )}

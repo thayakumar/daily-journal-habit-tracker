@@ -1,3 +1,4 @@
+import { validCategoryAppearance } from "./category-style.ts";
 /** Cash amounts are signed integer sen; liability balances use positive money owed. */
 export type LedgerAccountKind =
   | "bank"
@@ -36,6 +37,8 @@ export interface LedgerAccount {
   loanId?: string;
 }
 export interface LedgerCategory {
+  emoji?: string;
+  color?: string;
   id: string;
   name: string;
   kind: "income" | "expense";
@@ -292,7 +295,7 @@ export function isFinanceLedger(value: unknown): value is FinanceLedger {
     ) &&
     l.categories.every(
       (c) =>
-        typeof c.name === "string" && ["income", "expense"].includes(c.kind),
+        typeof c.name === "string" && ["income", "expense"].includes(c.kind) && validCategoryAppearance(c),
     ) &&
     l.budgets.every(
       (b) =>

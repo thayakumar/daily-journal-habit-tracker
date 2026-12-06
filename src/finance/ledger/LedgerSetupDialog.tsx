@@ -1,3 +1,5 @@
+import { CategoryAppearancePicker } from "./CategoryAppearancePicker";
+import { categoryAppearance } from "./category-style";
 import { useState } from "react";
 import { Dialog } from "../../workspace/Dialog";
 import {
@@ -65,6 +67,9 @@ export function LedgerSetupDialog({
   const [archived, setArchived] = useState(
     existing && "archived" in existing ? !!existing.archived : false,
   );
+  const [emoji,setEmoji]=useState(existing && "emoji" in existing ? existing.emoji??"" : "");
+  const [color,setColor]=useState(existing && "color" in existing ? existing.color??"" : "");
+  const appearance=categoryAppearance({name,emoji:emoji||undefined,color:color||undefined});
   const [note, setNote] = useState(
     existing && "note" in existing ? (existing.note ?? "") : "",
   );
@@ -95,6 +100,7 @@ export function LedgerSetupDialog({
             id: rowId,
             name,
             kind: kind as LedgerCategory["kind"],
+            emoji:appearance.emoji,color:appearance.color,
             archived,
           },
         });
@@ -153,6 +159,7 @@ export function LedgerSetupDialog({
           />
         )}
         {entity === "account" && <Field label="Account opened on (optional)"><input aria-label="Account opened on (optional)" className={inputClass} type="date" max={start} value={openedOn} onChange={e=>setOpenedOn(e.target.value)} /></Field>}
+        {entity === "category" && <CategoryAppearancePicker emoji={appearance.emoji} color={appearance.color} onEmoji={setEmoji} onColor={setColor}/>}
         {entity !== "category" && (
           <>
             <Field

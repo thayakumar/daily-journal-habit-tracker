@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { FileUp, Plus, Trash2, Tag } from "lucide-react";
 import { EntryCard } from "./EntryCard";
-import { categoryIcon } from "./category-icon";
+import { CategoryChoice } from "./CategoryChoice";
 import { occurrenceResult } from "./calculations";
 import { Dialog } from "../../workspace/Dialog";
 import {
@@ -232,6 +232,7 @@ export function LedgerTransactionDialog({
       if (isCommitment && !draft.occurrenceId) throw Error("Choose the monthly commitment you paid.");
       const value: TransactionDraft = {
         ...draft,
+        status: "posted",
         categoryId: categoryRelevant ? draft.categoryId || undefined : undefined,
         toAccountId: counterpartRelevant
           ? draft.toAccountId || undefined
@@ -372,7 +373,7 @@ export function LedgerTransactionDialog({
             />
           )}
           {categoryRelevant && !splits.length && (
-            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-2 block text-base font-semibold text-[#5C5248]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">{categories.map(c=>{const Icon=categoryIcon(c.name);return <button type="button" key={c.id} aria-pressed={draft.categoryId===c.id} onClick={()=>{setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""});}} className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-base transition-colors ${draft.categoryId===c.id?"border-[#D95D39] bg-[#FBECE7] font-semibold text-[#A83E20] shadow-xs":"border-[#E7DDD0] bg-[#FAF7F2]/70 text-[#5C5248] hover:border-[#D6C8B6] hover:bg-[#F3EDE3]"}`}><Icon className="h-5 w-5 shrink-0" /><span className="break-words">{c.name}</span></button>;})}</div></div> :
+            inline ? <div className="sm:col-span-2"><span id="entry-category-label" className="mb-2 block text-base font-semibold text-[#5C5248]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby="entry-category-label" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
             <SelectField
               label={
                 draft.kind === "income"
@@ -388,10 +389,10 @@ export function LedgerTransactionDialog({
           )}
           {budgetRelevant && !splits.length && !isCommitment && (
             <SelectField
-              label="Count against spending limit (optional)"
+              label="Monthly budget category"
               value={draft.budgetId ?? ""}
               required={false}
-              empty="Unbudgeted · still included in total spending"
+              empty="No monthly budget category"
               onChange={(budgetId) => setDraft({ ...draft, budgetId })}
               options={budgets.map((b) => ({
                 id: b.id,
@@ -447,17 +448,6 @@ export function LedgerTransactionDialog({
               />
             </>
           )}
-          <SelectField
-            label="Posting status"
-            value={draft.status ?? "posted"}
-            onChange={(status) =>
-              setDraft({ ...draft, status: status as "posted" | "draft" })
-            }
-            options={[
-              { id: "posted", name: "Posted · money actually moved" },
-              { id: "draft", name: "Draft / planned · no balance effect" },
-            ]}
-          />
           {(isCommitment || initial?.occurrenceId) && <SelectField
             label={isCommitment ? "Which monthly commitment?" : "Recorded bill link"}
             value={draft.occurrenceId ?? ""}
