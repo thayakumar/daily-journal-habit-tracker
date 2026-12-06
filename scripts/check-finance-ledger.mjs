@@ -68,21 +68,13 @@ try {
     await d.getByRole("button", { name: "Save account" }).click();
     await d.waitFor({ state: "hidden" });
   }
-  await page.getByRole("button", { name: "Spending limits", exact: true }).click();
-  for (const [name, kind, amount] of [
-    ["Daily MAE", "daily", "600"],
-    ["Large purchase", "oneoff", "2500"],
-  ]) {
-    await page.getByRole("button", { name: "Add budget" }).click();
-    const d = page.getByRole("dialog");
-    await d.getByLabel("Name", { exact: true }).fill(name);
-    await d.getByLabel("Type", { exact: true }).selectOption(kind);
-    await d.getByLabel("Date", { exact: true }).fill("2026-11-27");
-    await d.getByLabel("End date", { exact: true }).fill("2026-12-26");
-    await d.getByLabel("Budget limit (RM)").fill(amount);
-    await d.getByRole("button", { name: "Save budget" }).click();
-    await d.waitFor({ state: "hidden" });
-  }
+  // Bills and allocations are configured once in Monthly Budget.
+  await page.getByRole("tab", { name: "Monthly Budget", exact: true }).click();
+  await page.getByRole("button", { name: "Add budget", exact: true }).click();
+  let budgetDialog=page.getByRole("dialog");
+  await budgetDialog.getByLabel("Plan row name", {exact:true}).fill("Daily MAE");
+  await budgetDialog.getByLabel("Plan row amount",{exact:true}).fill("600");
+  await budgetDialog.getByRole("button",{name:"Save budget",exact:true}).click();
   await page.getByRole("tab", { name: "Transactions", exact: true }).click();
   async function tx(kind, amount, description, bank, extra = {}) {
     const d = page.locator("#expense-form-root");
@@ -127,7 +119,6 @@ try {
   });
   await tx("expense", "2000", "Laptop", "Shopee", {
     category: "Large purchase",
-    budget: "Large purchase · One-off",
   });
   await tx("transfer", "500", "Move savings", "MAE", { to: "Shopee" });
   const row = page.getByRole("row").filter({ hasText: "Laptop" });
@@ -163,7 +154,7 @@ try {
     .selectOption({ label: "Shopee" });
   await page
     .getByLabel("Budget (optional)", { exact: true })
-    .selectOption({ label: "Large purchase" });
+    .selectOption({ label: "None" });
   const imported = page.getByRole("dialog");
   await imported.getByRole("tab",{name:"Paste text",exact:true}).click();
   await imported

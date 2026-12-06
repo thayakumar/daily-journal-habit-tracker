@@ -18,13 +18,10 @@ import {
   emptyLedger,
   type TransactionDraft,
   moneyMinor,
-  parseMoneyMinor,
 } from "./model";
 import { applyLedgerAction, type LedgerAction } from "./actions";
 import {
   accountBalance,
-  budgetResult,
-  occurrenceResult,
   checkpointResult,
 } from "./calculations";
 import {
@@ -115,64 +112,6 @@ export function LedgerWorkspace({
       setError(e instanceof Error ? e.message : "Could not save.");
     }
   }
-  function reviewPlans() {
-    try {
-      let next = ledger;
-      const cycle = data.financePlanning?.cycles.find(
-        (c) => c.start === from && c.end === to,
-      );
-      if (!cycle)
-        throw Error("Save this salary cycle in Monthly Budget first.");
-      for (const row of data.financePlanning?.rows.filter(
-        (r) => r.cycleId === cycle.id,
-      ) ?? []) {
-        const id = `plan:${row.id}`;
-        if (row.kind === "budget" && !next.budgets.some((b) => b.id === id))
-          next = applyLedgerAction(next, {
-            type: "save_budget",
-            budget: {
-              id,
-              name: row.name,
-              start: from,
-              end: to,
-              limitMinor: parseMoneyMinor(row.amount),
-              accountIds: [],
-              categoryIds: [],
-              kind: "daily",
-              cycleId: cycle.id,
-            },
-          });
-        if (
-          ["income", "commitment"].includes(row.kind) &&
-          row.amount > 0 &&
-          !next.occurrences.some((o) => o.id === id)
-        )
-          next = applyLedgerAction(next, {
-            type: "save_occurrence",
-            occurrence: {
-              id,
-              name: row.name,
-              kind: row.kind === "income" ? "income" : "expense",
-              dueDate: from,
-              expectedMinor: parseMoneyMinor(row.amount),
-              cycleId: cycle.id,
-              state: "scheduled",
-              sourceId: row.id,
-              note: "Reviewed monthly plan; due date defaults to cycle start. Edit the exact due date before matching payment.",
-            },
-          });
-      }
-      const projected = withLedger(data, next);
-      update((s) => ({
-        ...s,
-        financeLedger: projected.financeLedger,
-        financePortfolio: projected.financePortfolio,
-      }));
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not review plans.");
-    }
-  }
   function remove(entity: SetupEntity, id: string) {
     if (
       window.confirm(
@@ -190,8 +129,8 @@ export function LedgerWorkspace({
     >
       {mode === "settings" && <div className="space-y-4">
         <h2 className="text-2xl font-semibold">Finance Settings</h2>
-        <p className="text-base text-[#6E6358]">Manage accounts, categories, spending limits and reconciliation here. Record actual money movements in Transactions.</p>
-        <div className="flex flex-wrap gap-2">{["accounts","categories","budgets","plans","reconcile","history"].map(value=><button type="button" key={value} className={section===value?primaryClass:secondaryClass} onClick={()=>setSection(value)}>{value==="budgets"?"Spending limits":value==="plans"?"Scheduled payments":value[0].toUpperCase()+value.slice(1)}</button>)}</div>
+        <p className="text-base text-[#6E6358]">Manage accounts, categories and reconciliation here. Record actual money movements in Transactions.</p>
+        <div className="flex flex-wrap gap-2">{["accounts","categories","reconcile","history"].map(value=><button type="button" key={value} className={section===value?primaryClass:secondaryClass} onClick={()=>setSection(value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
       </div>}
       {error && <Notice error>{error}</Notice>}
       {mode === "tracker" && <>
@@ -318,93 +257,6 @@ export function LedgerWorkspace({
               </div>
             </div>
           ))}
-        </div>
-      )}
-      {section === "budgets" && (
-        <div className="space-y-3">
-          <button
-            className={primaryClass}
-            onClick={() => setSetup({ entity: "budget" })}
-          >
-            Add budget
-          </button>
-          <Notice>
-            Spending limits are optional envelopes, such as groceries or a one-off purchase.
-            Monthly Budget limits are available automatically in the transaction form. This section is for additional limits.
-            Assign a payment to one limit to track its remaining amount. Outside-limit spending still counts in total spending; a limit never changes a bank balance.
-          </Notice>
-          {ledger.budgets.map((b) => {
-            const result = budgetResult(ledger, b.id);
-            return (
-              <div className="rounded-xl border bg-white p-4" key={b.id}>
-                <strong>
-                  {b.name} {b.archived ? "(archived)" : ""}
-                </strong>
-                <p>
-                  {b.start}–{b.end} · limit {moneyMinor(b.limitMinor)} · spent{" "}
-                  {moneyMinor(result.spentMinor)} · remaining{" "}
-                  {moneyMinor(result.remainingMinor)}
-                </p>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    className={secondaryClass}
-                    onClick={() => setSetup({ entity: "budget", id: b.id })}
-                  >
-                    Edit / archive
-                  </button>
-                  <button
-                    className={secondaryClass}
-                    onClick={() => remove("budget", b.id)}
-                  >
-                    Delete unused
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {section === "plans" && (
-        <div className="space-y-3">
-          <Notice>Scheduled payments are expected income or bills, not actual transactions. Monthly Budget commitments appear in the transaction form under Commitments. A recorded payment reduces the outstanding amount; the plan itself never deducts money.</Notice>
-          <button className={secondaryClass} onClick={reviewPlans}>
-            Review this cycle’s Monthly Budget plans
-          </button>
-          <button
-            className={primaryClass}
-            onClick={() => setSetup({ entity: "occurrence" })}
-          >
-            Add planned income / commitment
-          </button>
-          {ledger.occurrences.map((o) => {
-            const result = occurrenceResult(ledger, o.id);
-            return (
-              <div className="rounded-xl border bg-white p-4" key={o.id}>
-                <strong>
-                  {o.name} · {o.dueDate}
-                </strong>
-                <p>
-                  {o.kind} · {o.state} · expected {moneyMinor(o.expectedMinor)}{" "}
-                  · recorded {moneyMinor(result.paidMinor)} · outstanding{" "}
-                  {moneyMinor(result.outstandingMinor)}
-                </p>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  <button
-                    className={secondaryClass}
-                    onClick={() => setSetup({ entity: "occurrence", id: o.id })}
-                  >
-                    Edit / skip
-                  </button>
-                  <button
-                    className={secondaryClass}
-                    onClick={() => remove("occurrence", o.id)}
-                  >
-                    Delete unused
-                  </button>
-                </div>
-              </div>
-            );
-          })}
         </div>
       )}
       {section === "reconcile" && (

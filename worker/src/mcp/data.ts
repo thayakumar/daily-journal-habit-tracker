@@ -3,6 +3,7 @@ import { financeResetError } from "../../../src/finance/reset.ts";
 import { financeRevision } from "../../../src/finance/legacy-history.ts";
 import { synchronizePortfolioPlan } from "../../../src/finance/sync-portfolio-plan.ts";
 import { syncSubscriptionBills } from "../../../src/finance/subscription-bills.ts";
+import { entryLedger } from "../../../src/finance/ledger/entry-plans.ts";
 import { emptyLedger } from "../../../src/finance/ledger/model.ts";
 import {
   applyLedgerAction,
@@ -551,6 +552,16 @@ export async function act(db: TursoClient, a: Action) {
     }
   } else if (a.operation === "finance_ledger") {
     try {
+      // Bills and allocations are owned by Monthly Budget, not standalone schedules.
+      if (a.action.type === "save_budget" || a.action.type === "save_occurrence") {
+        const choices = entryLedger(emptyLedger(), s.workspace.financePlanning);
+        const supplied = a.action.type === "save_budget" ? a.action.budget : a.action.occurrence;
+        const expected = a.action.type === "save_budget"
+          ? choices.budgets.find(b => b.id === supplied.id)
+          : choices.occurrences.find(o => o.id === supplied.id);
+        if (!expected || Object.entries(expected).some(([key, value]) => JSON.stringify(supplied[key as keyof typeof supplied]) !== JSON.stringify(value)))
+          throw Error("Manage bills and allocations in Monthly Budget. Standalone schedules and spending limits have been removed.");
+      }
       s.workspace = withLedger(
         s.workspace,
         applyLedgerAction(

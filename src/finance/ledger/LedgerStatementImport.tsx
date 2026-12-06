@@ -40,7 +40,7 @@ export function LedgerStatementImport({
         <StatementImport
           settings={<div className="mb-5 grid gap-3 sm:grid-cols-2">
             <SelectField label="Pay from" value={accountId} onChange={setAccountId} options={ledger.accounts.filter(a=>!a.closedOn)} />
-            <SelectField label="Budget (optional)" value={budgetId} onChange={setBudgetId} options={choices.budgets.filter(b=>!b.archived&&b.start<=end&&b.end>=start)} required={false} empty="None" />
+            <SelectField label="Budget (optional)" value={budgetId} onChange={setBudgetId} options={choices.budgets.filter(b=>b.id.startsWith("plan:")&&!b.archived&&b.start<=end&&b.end>=start)} required={false} empty="None" />
           </div>}
           triggerLabel="Bulk Upload"
           cycle={{
