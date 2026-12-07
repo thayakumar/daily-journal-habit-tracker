@@ -119,6 +119,24 @@ try {
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     assert.equal(fits, true, `Panel overflow at ${width}px`);
   }
+  // Typed finance records are browseable without exposing a generic write bypass.
+  let finance=(await c.callTool({name:"myspace_read",arguments:{view:"finance_options"}})).structuredContent;
+  let saved=await c.callTool({name:"myspace_action",arguments:{operation:"finance_ledger",expectedRevision:finance.workspaceRevision,action:{type:"save_account",account:{id:"panel-bank",name:"Panel bank",kind:"bank",openingDate:finance.date,openingMinor:10000,openingCutoff:"start"}}}});
+  assert.equal(saved.isError,undefined);
+  finance=(await c.callTool({name:"myspace_read",arguments:{view:"finance_options"}})).structuredContent;
+  saved=await c.callTool({name:"myspace_action",arguments:{operation:"finance_transactions",expectedRevision:finance.workspaceRevision,cycleId:finance.cycle.id,drafts:[{id:"panel-purchase",requestId:"panel-request",kind:"expense",date:finance.date,description:"Typed panel purchase",amountMinor:500,accountId:"panel-bank",categoryId:"expense:0"}]}});
+  assert.equal(saved.isError,undefined);
+  await panel.locator("#collection").selectOption("transactions");
+  await panel.getByRole("button",{name:/Typed panel purchase/}).waitFor();
+  assert.equal(await panel.locator("#add").isVisible(),false);
+  await panel.getByRole("button",{name:/Typed panel purchase/}).click();
+  assert.equal(await panel.locator("#json").getAttribute("readonly"),"");
+  assert.equal(await panel.locator("#save").isVisible(),false);
+  assert.equal(await panel.locator("#delete").isVisible(),false);
+  await panel.locator("#cancel").click();
+  await panel.locator("#collection").selectOption("expenses");
+  await panel.locator("#status").filter({hasText:"0 records"}).waitFor();
+  assert.equal(await panel.locator("#add").isVisible(),false);
   assert.deepEqual(errors, []);
   await mkdir("work/mcp", { recursive: true });
   await page.screenshot({ path: "work/mcp/panel.png", fullPage: true });
@@ -133,6 +151,7 @@ try {
           "safe text rendering",
           "schema guide",
           "collection navigation",
+          "managed finance read-only panel and typed action routing",
         ],
         viewports: [360, 390, 768, 1100],
         errors,

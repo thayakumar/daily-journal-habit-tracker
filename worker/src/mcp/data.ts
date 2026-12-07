@@ -1,13 +1,13 @@
+import {financeOptions,postFinanceTransactions,applyFinanceLedgerAction} from "./finance.ts";
+import {copyPreviousBudgets} from "../../../src/finance/copy-budget.ts";
 import { writePurgedWorkspace } from "../transaction-purge.ts";
 import { resetFinance } from "../finance-reset.ts";
 import { financeResetError } from "../../../src/finance/reset.ts";
 import { financeRevision } from "../../../src/finance/legacy-history.ts";
 import { synchronizePortfolioPlan } from "../../../src/finance/sync-portfolio-plan.ts";
 import { syncRecurringBills } from "../../../src/finance/subscription-bills.ts";
-import { entryLedger } from "../../../src/finance/ledger/entry-plans.ts";
 import { emptyLedger } from "../../../src/finance/ledger/model.ts";
 import {
-  applyLedgerAction,
   type LedgerAction,
 } from "../../../src/finance/ledger/actions.ts";
 import { withLedger } from "../../../src/finance/ledger/workspace.ts";
@@ -125,9 +125,10 @@ export function rowsOf(
 }
 export const readSchema = z.strictObject({
   view: z
-    .enum(["summary", "collection", "settings", "finance_ledger"])
+    .enum(["summary", "collection", "settings", "finance_ledger", "finance_options"])
     .default("summary"),
   collection: z.enum(collectionNames).optional(),
+  cycleId: z.string().optional(),
   id: z.string().optional(),
   query: z.string().max(200).optional(),
   from: z.iso.date().optional(),
@@ -141,6 +142,10 @@ export function readView(s: Snapshot, input: ReadInput) {
     workspaceRevision: s.workspaceRevision,
     journalRevision: s.journalRevision,
   };
+  if(input.view==="finance_options"){
+    try{return {...revisions,...financeOptions(s.workspace,malaysiaDate(),input.cycleId)};}
+    catch(e){throw new ActionError("INVALID_INPUT",e instanceof Error?e.message:"Invalid finance view.");}
+  }
   if (input.view === "finance_ledger") {
     const ledger = s.workspace.financeLedger ?? emptyLedger();
     return {
@@ -188,6 +193,8 @@ export function readView(s: Snapshot, input: ReadInput) {
       total: all.length,
       offset: input.offset,
       records: all.slice(input.offset, input.offset + input.limit),
+      mutationRoute: def.ledger ? "finance_ledger / finance_transactions" : "batch",
+      legacyReadOnly: !!s.workspace.financeLedger&&["expenses","transfers"].includes(input.collection??""),
     };
   }
   const today = malaysiaDate();
@@ -241,6 +248,8 @@ export function readView(s: Snapshot, input: ReadInput) {
 }
 function applyChange(s: Snapshot, change: Change) {
   const def = collections[change.collection];
+  if(def.ledger)throw new ActionError("INVALID_INPUT","Ledger collections are computed/managed records. Use finance_ledger or finance_transactions, not generic batch.");
+  if(s.workspace.financeLedger&&["expenses","transfers"].includes(change.collection))throw new ActionError("INVALID_INPUT","Legacy money stores are read-only while the ledger is active. Use finance_transactions for actual money movements.");
   const root = def.journal ? s.journal : s.workspace;
   const holder = parent(root, def.path);
   const key = def.path.at(-1)!;
@@ -503,24 +512,19 @@ export async function act(db: TursoClient, a: Action) {
       }
     }
     reconcileRoutineHistory(original, s.workspace, affected);
+    for(const change of a.changes){
+      if(change.collection==="budget_rows"&&change.id.startsWith("portfolio:")){
+        const p=s.workspace.financePlanning!;p.commitmentOverrides=[...new Set([...(p.commitmentOverrides??[]),change.id])];
+      }
+    }
     s.workspace.financePlanning = synchronizePortfolioPlan(
       s.workspace.financePlanning ?? emptyPlanning(),
       original.financePortfolio ?? emptyPortfolio(),
       s.workspace.financePortfolio ?? emptyPortfolio(),
       malaysiaDate(),
+      s.workspace.financeLedger,
     );
-    if(a.changes.some(change=>change.collection==="cycles"))s.workspace.financePlanning=syncRecurringBills(s.workspace.financePlanning,s.workspace.financePortfolio??emptyPortfolio(),malaysiaDate());
-    for (const change of a.changes) {
-      if (
-        change.collection === "budget_rows" &&
-        change.id.startsWith("portfolio:")
-      ) {
-        const p = s.workspace.financePlanning;
-        p.commitmentOverrides = [
-          ...new Set([...(p.commitmentOverrides ?? []), change.id]),
-        ];
-      }
-    }
+    if(a.changes.some(change=>change.collection==="cycles"))s.workspace.financePlanning=syncRecurringBills(s.workspace.financePlanning,s.workspace.financePortfolio??emptyPortfolio(),malaysiaDate(),undefined,s.workspace.financeLedger);
     const history = (s.workspace.financeLegacyHistory ??= []);
     if (
       JSON.stringify(original.financePortfolio) !==
@@ -552,32 +556,17 @@ export async function act(db: TursoClient, a: Action) {
       if (JSON.stringify(before) !== JSON.stringify(after))
         history.push(financeRevision("expense", change.id, before, after));
     }
-  } else if (a.operation === "finance_ledger") {
+  } else if (a.operation === "finance_ledger" || a.operation === "finance_transactions" || a.operation === "copy_previous_budgets") {
     try {
-      // Bills and allocations are owned by Monthly Budget, not standalone schedules.
-      if (a.action.type === "save_budget" || a.action.type === "save_occurrence") {
-        const choices = entryLedger(emptyLedger(), s.workspace.financePlanning);
-        const supplied = a.action.type === "save_budget" ? a.action.budget : a.action.occurrence;
-        const expected = a.action.type === "save_budget"
-          ? choices.budgets.find(b => b.id === supplied.id)
-          : choices.occurrences.find(o => o.id === supplied.id);
-        if (!expected || Object.entries(expected).some(([key, value]) => JSON.stringify(supplied[key as keyof typeof supplied]) !== JSON.stringify(value)))
-          throw Error("Manage bills and allocations in Monthly Budget. Standalone schedules and spending limits have been removed.");
+      if(a.operation==="finance_ledger")s.workspace=applyFinanceLedgerAction(s.workspace,a.action as LedgerAction,malaysiaDate());
+      else if(a.operation==="finance_transactions")s.workspace=postFinanceTransactions(s.workspace,malaysiaDate(),a.cycleId,a.drafts,a.people,a.allowDuplicates);
+      else {
+        const before=s.workspace.financePlanning!;
+        if(!before.cycles.some(c=>c.id===a.cycleId))throw Error("Salary cycle not found.");
+        s.workspace.financePlanning=copyPreviousBudgets(before,a.cycleId,()=>crypto.randomUUID());
+        if(JSON.stringify(before)!==JSON.stringify(s.workspace.financePlanning))s.workspace.financeLegacyHistory=[...(s.workspace.financeLegacyHistory??[]),financeRevision("planning",a.cycleId,before,s.workspace.financePlanning)];
       }
-      s.workspace = withLedger(
-        s.workspace,
-        applyLedgerAction(
-          s.workspace.financeLedger ?? emptyLedger(),
-          a.action as LedgerAction,
-          malaysiaDate(),
-        ),
-      );
-    } catch (e) {
-      throw new ActionError(
-        "INVALID_INPUT",
-        e instanceof Error ? e.message : "Invalid finance action.",
-      );
-    }
+    } catch (e) {throw new ActionError("INVALID_INPUT",e instanceof Error?e.message:"Invalid finance action.");}
   } else if (a.operation === "habit_check") {
     if (a.date > malaysiaDate())
       throw new ActionError(
@@ -611,11 +600,12 @@ export async function act(db: TursoClient, a: Action) {
         error || "Cycle ID already exists.",
       );
     planning.cycles.push(cycle);
-    s.workspace.financePlanning=syncRecurringBills(planning,s.workspace.financePortfolio??emptyPortfolio(),malaysiaDate(),cycle.id);
+    s.workspace.financePlanning=syncRecurringBills(planning,s.workspace.financePortfolio??emptyPortfolio(),malaysiaDate(),cycle.id,s.workspace.financeLedger);
   } else if (
     a.operation === "sync_commitments" ||
     a.operation === "sync_balances"
   ) {
+    if(a.operation==="sync_balances"&&s.workspace.financeLedger)throw new ActionError("INVALID_INPUT","Monthly balance projections are legacy-only. Read finance_options for current balances; use finance_ledger for balance corrections.");
     const p = s.workspace.financePlanning!;
     const cycle = p.cycles.find((c) => c.id === a.cycleId);
     if (!cycle) throw new ActionError("NOT_FOUND", "Salary cycle not found.");
@@ -626,6 +616,7 @@ export async function act(db: TursoClient, a: Action) {
             s.workspace.financePortfolio!,
             malaysiaDate(),
             cycle.id,
+            s.workspace.financeLedger,
           )
         : syncPortfolioBalances(p, s.workspace.financePortfolio!, cycle.id);
   } else if (a.operation === "settings") {

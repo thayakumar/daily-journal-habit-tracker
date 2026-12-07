@@ -1,6 +1,6 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 
-const app = new App({ name: "My Space panel", version: "1.0.0" });
+const app = new App({ name: "My Space panel", version: "1.1.0" });
 const $ = <T extends HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 let current: Record<string, unknown> = {};
@@ -8,6 +8,7 @@ let records: Record<string, unknown>[] = [];
 let selected: Record<string, unknown> | null = null;
 let revision = "";
 let busy = false;
+let managedFinance = false;
 const selector = $<HTMLSelectElement>("collection");
 const status = $("status");
 function error(message: string) {
@@ -41,6 +42,8 @@ async function call(name: string, args: Record<string, unknown>) {
 }
 function render(data: Record<string, unknown>) {
   current = data;
+  managedFinance = !!data.legacyReadOnly || String(data.mutationRoute??"batch") !== "batch";
+  $("add").hidden = managedFinance;
   status.removeAttribute("role");
   $("editor").hidden = true;
   $("records").replaceChildren();
@@ -85,7 +88,10 @@ function edit(row: Record<string, unknown> | null) {
   selected = row;
   $<HTMLInputElement>("confirm-change").checked = false;
   $("editor").hidden = false;
-  $("editor-title").textContent = row ? "Edit record" : "Add record";
+  $("editor-title").textContent = managedFinance ? "View financial record" : row ? "Edit record" : "Add record";
+  $("save").hidden = managedFinance;
+  $<HTMLTextAreaElement>("json").readOnly = managedFinance;
+  if(managedFinance)status.textContent="Use finance_transactions or finance_ledger through your agent to change this record with the app’s financial rules.";
   $<HTMLTextAreaElement>("json").value = JSON.stringify(
     row ?? {
       id:
@@ -95,7 +101,7 @@ function edit(row: Record<string, unknown> | null) {
     null,
     2,
   );
-  $("delete").hidden = !row;
+  $("delete").hidden = !row || managedFinance;
   $("editor").scrollIntoView?.({ block: "nearest" });
 }
 async function load(offset = 0) {
@@ -155,6 +161,7 @@ $("schema").addEventListener("click", () => {
     .catch((e) => error(String(e)));
 });
 async function mutate(operation: "create" | "update" | "delete") {
+  if(managedFinance)throw Error("Use the typed finance actions for this collection.");
   if (current.collection !== selector.value)
     throw Error("Reload the selected collection before changing it.");
   const values =
