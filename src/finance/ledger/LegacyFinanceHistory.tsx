@@ -57,6 +57,7 @@ export function LegacyFinanceHistory({
           new Intl.DateTimeFormat("en-CA", {
             timeZone: "Asia/Kuala_Lumpur",
           }).format(new Date()),
+          next.financeLedger,
         );
       } else next.financePlanning = h.before as Workspace["financePlanning"];
       if (next.financeLedger) next = withLedger(next, next.financeLedger);

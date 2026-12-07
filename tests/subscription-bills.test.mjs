@@ -48,10 +48,10 @@ test("saved loan instalments preload once by due dates, preserve manual bills an
  assert.deepEqual(syncSubscriptionBills(first,p,today).rows,first.rows);
  const changed=structuredClone(p);changed.loans[0].payment=250;
  const second=syncSubscriptionBills(first,changed,today);
- assert.equal(second.rows.find(r=>r.cycleId==="current").amount,200);
+ assert.equal(second.rows.find(r=>r.cycleId==="current").amount,250);
  assert.equal(second.rows.find(r=>r.cycleId==="next").amount,250);
  changed.debtSnapshots=[{id:"paid",loanId:"bike",cycleId:"",phase:"current",date:today,balance:0,updatedAt:today+"T00:00:00Z"}];
- assert.deepEqual(syncSubscriptionBills(second,changed,today).rows.map(r=>r.cycleId),["current"]);
+ assert.deepEqual(syncSubscriptionBills(second,changed,today).rows,[]);
  const manual={id:"invoice",cycleId:"current",kind:"commitment",name:"Bike loan",amount:180,categories:[],liquid:false};
  const third=syncSubscriptionBills({...plan(),rows:[manual]},p,today);
  assert.equal(third.rows.filter(r=>r.cycleId==="current").length,1);assert.equal(third.rows[0].amount,180);
@@ -65,4 +65,34 @@ test("a January 10 instalment is excluded from the November 26–December 27 cyc
  const p=emptyPortfolio(),base={principal:1000,balance:500,apr:0,payment:100,rateType:'reducing',asOf:'2026-11-17',startDate:'2026-01-01',planName:''};p.loans=[{...base,id:'ptptn',name:'Education loan',nextDue:'2026-12-02'},{...base,id:'shopee',name:'Shopping loan',payment:200,nextDue:'2027-01-10'}];
  const result=syncSubscriptionBills({defaultStartDay:26,cycles:[{id:'dec',month:'2026-12',start:'2026-11-26',end:'2026-12-27'},{id:'jan',month:'2027-01',start:'2026-12-28',end:'2027-01-27'}],rows:[]},p,'2026-12-07');
  assert.deepEqual(result.rows.filter(r=>r.cycleId==='dec').map(r=>r.name),['Education loan']);assert.equal(result.rows.find(r=>r.cycleId==='jan'&&r.name==='Shopping loan').amount,200);assert.equal(p.loans[1].nextDue,'2027-01-10');
+});
+
+
+test("changing a loan due date refreshes unedited current bills and repairs already-stale bills",()=>{
+ const p=emptyPortfolio();p.loans=[{id:"education",name:"Education loan",principal:1000,balance:800,apr:1,payment:100,rateType:"flat",asOf:today,nextDue:"2026-12-02",startDate:"2026-01-01",planName:""}];
+ const first=syncSubscriptionBills(plan(),p,today),before=structuredClone(p);
+ p.loans[0].nextDue="2027-01-02";p.loans[0].payment=90;
+ const moved=synchronizePortfolioPlan(first,before,p,today);
+ assert.equal(moved.rows.some(r=>r.cycleId==="current"),false);
+ assert.equal(moved.rows.find(r=>r.cycleId==="next").amount,90);
+ // Opening Monthly Budget also repairs a stale saved row without another loan edit.
+ assert.deepEqual(syncSubscriptionBills(first,p,today).rows,moved.rows);
+ assert.deepEqual(syncSubscriptionBills(moved,p,today).rows,moved.rows);
+ p.loans[0].nextDue="2026-12-12";
+ assert.equal(syncSubscriptionBills(moved,p,today).rows.find(r=>r.cycleId==="current").amount,90);
+});
+
+test("schedule refresh preserves payment-linked, manually overridden and closed-cycle loan bills",()=>{
+ const p=emptyPortfolio();p.loans=[{id:"education",name:"Education loan",principal:1000,balance:800,apr:1,payment:100,rateType:"flat",asOf:today,nextDue:"2026-12-02",startDate:"2026-01-01",planName:""}];
+ const first=syncSubscriptionBills(plan(),p,today),id="portfolio:loan:education:current",bill=first.rows.find(r=>r.id===id);
+ p.loans[0].nextDue="2027-01-02";
+ const manual=syncSubscriptionBills({...first,commitmentOverrides:[id]},p,today);
+ assert.deepEqual(manual.rows.find(r=>r.id===id),bill);
+ const ledger={occurrences:[{id:`plan:${id}`,sourceId:id}]};
+ assert.deepEqual(syncSubscriptionBills(first,p,today,undefined,ledger).rows.find(r=>r.id===id),bill);
+ const historical={...bill,id:"portfolio:loan:education:old",cycleId:"old"};
+ const closed=syncSubscriptionBills({...first,rows:[...first.rows,historical]},p,today);
+ assert.deepEqual(closed.rows.find(r=>r.id===historical.id),historical);
+ const scoped=syncSubscriptionBills(first,p,today,"next");
+ assert.deepEqual(scoped.rows.find(r=>r.id===id),bill);
 });

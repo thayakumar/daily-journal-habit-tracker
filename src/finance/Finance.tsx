@@ -63,7 +63,7 @@ function FinanceRoom({
       if(cycleError(cycle,p.cycles))return s;
       p={...p,cycles:[...p.cycles,cycle]};
     }
-    const next=syncRecurringBills(p,s.financePortfolio??emptyPortfolio(),today);
+    const next=syncRecurringBills(p,s.financePortfolio??emptyPortfolio(),today,undefined,s.financeLedger);
     return JSON.stringify(next)===JSON.stringify(original)?s:{...s,financePlanning:next};
   }
   if (initialLoading)

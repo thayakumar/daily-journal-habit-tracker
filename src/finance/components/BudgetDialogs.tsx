@@ -199,7 +199,7 @@ export function CycleEditorDialog({
                 nextPortfolio,
                 saved.id,
               );
-            nextPlan=syncRecurringBills(nextPlan,nextPortfolio,today);
+            nextPlan=syncRecurringBills(nextPlan,nextPortfolio,today,undefined,s.financeLedger);
             return {
               ...s,
               financePlanning: nextPlan,
