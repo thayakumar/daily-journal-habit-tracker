@@ -39,7 +39,7 @@ export function LedgerStatementImport({
   return (
         <StatementImport
           settings={<div className="mb-5 grid gap-3 sm:grid-cols-2">
-            <SelectField label="Pay from" value={accountId} onChange={setAccountId} options={choices.accounts.filter(a=>!a.closedOn)} />
+            <SelectField label="Pay from" value={accountId} onChange={setAccountId} options={choices.accounts.filter(a=>!a.closedOn&&["bank","cash","wallet","credit"].includes(a.kind))} />
             <SelectField label="Budget (optional)" value={budgetId} onChange={setBudgetId} options={choices.budgets.filter(b=>b.id.startsWith("plan:")&&!b.archived&&b.start<=end&&b.end>=start)} required={false} empty="None" />
           </div>}
           triggerLabel="Bulk Upload"
@@ -51,7 +51,7 @@ export function LedgerStatementImport({
           }}
           existing={existing}
           categoryOptions={choices.categories.filter(c => c.kind === "expense" && !c.archived).map(c => c.name)}
-          commitments={choices.occurrences.filter(o => commitmentIds.includes(o.id) && o.kind === "expense" && o.state === "scheduled").map(o => ({id:o.id,name:o.name}))}
+          commitments={choices.occurrences.filter(o => commitmentIds.includes(o.id) && o.kind === "expense" && o.state === "scheduled" && !o.sourceId?.startsWith("portfolio:loan:")).map(o => ({id:o.id,name:o.name}))}
           onSave={(rows) =>
             {
               const transactions = statementLedgerActions(

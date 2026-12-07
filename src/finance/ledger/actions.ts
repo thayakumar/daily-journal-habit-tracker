@@ -344,6 +344,11 @@ function transaction(
     const outgoingBill=o?.kind === "expense" && ["expense","fee","debt_repayment","shared_expense","asset_purchase"].includes(draft.kind);
     if (!o || o.state !== "scheduled" || (!outgoingBill && o.kind !== draft.kind))
       throw Error("Link a scheduled occurrence of the same transaction type.");
+    if(o.sourceId?.startsWith("portfolio:loan:")){
+      if(draft.kind!=="debt_repayment")throw Error("Use Loan / card repayment for a loan instalment so principal and fees are recorded correctly.");
+      const loanId=account(ledger,draft.toAccountId??"").loanId;
+      if(!loanId||o.sourceId!==`portfolio:loan:${loanId}:${o.cycleId}`)throw Error("Choose the commitment belonging to the selected loan.");
+    }
     if (o.accountId && o.accountId !== a.id)
       throw Error("This planned payment belongs to a different account.");
   }

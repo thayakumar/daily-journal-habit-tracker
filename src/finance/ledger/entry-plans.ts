@@ -1,4 +1,4 @@
-import { latestSnapshot, type FinancePortfolio } from "../portfolio-model.ts";
+import { latestSnapshot, loanCurrentBalance, type FinancePortfolio } from "../portfolio-model.ts";
 import type { FinancePlanning } from "../planning.ts";
 import { parseMoneyMinor, type FinanceLedger, type TransactionDraft } from "./model.ts";
 import type { LedgerAction } from "./actions.ts";
@@ -15,6 +15,16 @@ export function entryLedger(ledger: FinanceLedger, plan?: FinancePlanning, portf
     result.accounts.push({id:`portfolio-cash:${account.id}`,portfolioAccountId:account.id,name:account.name,kind:account.kind as "bank"|"cash"|"wallet",openingDate:snapshot.date,openingMinor:Math.round(snapshot.value*100),openingCutoff:"start"});
   }
 
+  for(const loan of portfolio?.loans??[]){
+    if(result.accounts.some(a=>a.loanId===loan.id))continue;
+    const debt=loanCurrentBalance(portfolio!,loan);
+    result.accounts.push({id:`portfolio-loan:${loan.id}`,loanId:loan.id,name:loan.name,kind:"loan",openingDate:debt.date,openingMinor:Math.round(debt.balance*100),openingCutoff:"start"});
+  }
+  for(const asset of portfolio?.accounts??[]){
+    if(!["investment","gold","other"].includes(asset.kind)||asset.closedOn||asset.id.startsWith("ledger:credit:")||result.accounts.some(a=>a.portfolioAccountId===asset.id))continue;
+    const snapshot=latestSnapshot(portfolio!,asset.id);if(!snapshot)continue;
+    result.accounts.push({id:`portfolio-asset:${asset.id}`,portfolioAccountId:asset.id,name:asset.name,kind:asset.kind as "investment"|"gold"|"other",openingDate:snapshot.date,openingMinor:Math.round(snapshot.value*100),openingCutoff:"start"});
+  }
   if (!result.categories.some(c => c.kind === "expense" && !c.archived && c.name.toLowerCase() === "commitments")) {
     let id = "expense:commitments";
     while (result.categories.some(c => c.id === id)) id += ":new";

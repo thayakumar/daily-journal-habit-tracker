@@ -60,3 +60,9 @@ test("saved loan instalments preload once by due dates, preserve manual bills an
  const synced=synchronizePortfolioPlan(plan(),emptyPortfolio(),p,today);
  assert.equal(synced.rows[0].id,"portfolio:loan:bike:next");
 });
+
+test("a January 10 instalment is excluded from the November 26–December 27 cycle and appears in the next cycle",()=>{
+ const p=emptyPortfolio(),base={principal:1000,balance:500,apr:0,payment:100,rateType:'reducing',asOf:'2026-11-17',startDate:'2026-01-01',planName:''};p.loans=[{...base,id:'ptptn',name:'Education loan',nextDue:'2026-12-02'},{...base,id:'shopee',name:'Shopping loan',payment:200,nextDue:'2027-01-10'}];
+ const result=syncSubscriptionBills({defaultStartDay:26,cycles:[{id:'dec',month:'2026-12',start:'2026-11-26',end:'2026-12-27'},{id:'jan',month:'2027-01',start:'2026-12-28',end:'2027-01-27'}],rows:[]},p,'2026-12-07');
+ assert.deepEqual(result.rows.filter(r=>r.cycleId==='dec').map(r=>r.name),['Education loan']);assert.equal(result.rows.find(r=>r.cycleId==='jan'&&r.name==='Shopping loan').amount,200);assert.equal(p.loans[1].nextDue,'2027-01-10');
+});
