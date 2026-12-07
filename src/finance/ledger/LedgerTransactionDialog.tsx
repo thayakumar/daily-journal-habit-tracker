@@ -28,20 +28,8 @@ import {
   SelectField,
 } from "./LedgerPrimitives";
 
-export const TRANSACTION_NAMES: Record<TransactionKind, string> = {
-  income: "Income",
-  expense: "Expense",
-  transfer: "Own-account transfer",
-  refund: "Refund",
-  shared_expense: "Shared bill / money owed",
-  settlement: "Receive repayment",
-  debt_drawdown: "Borrowing / loan received",
-  debt_repayment: "Loan / card repayment",
-  asset_purchase: "Asset purchase",
-  asset_sale: "Asset sale",
-  fee: "Fee / interest",
-  adjustment: "Reviewed balance adjustment",
-};
+import {TRANSACTION_NAMES} from "./transaction-types";
+export {TRANSACTION_NAMES} from "./transaction-types";
 interface SplitDraft {
   categoryId: string;
   budgetId: string;

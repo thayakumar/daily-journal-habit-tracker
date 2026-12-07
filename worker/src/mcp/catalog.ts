@@ -1,4 +1,4 @@
-import { ledgerActionSchema } from "../../../src/finance/ledger/schema.ts";
+import { ledgerActionSchema, transactionDraftSchema, newTransactionDraftSchema, ledgerAccountSchema, ledgerCategorySchema } from "../../../src/finance/ledger/schema.ts";
 import { z } from "zod";
 
 const text = z.string().max(10000);
@@ -21,6 +21,7 @@ export interface Collection {
   map?: boolean;
   journal?: boolean;
   note?: string;
+  ledger?: boolean;
 }
 const object = z.strictObject;
 export const collections: Record<string, Collection> = {
@@ -146,7 +147,17 @@ export const collections: Record<string, Collection> = {
       updatedAt: stamp,
     }),
   },
+  transactions: {
+    domain: "finance", path: ["financeLedger", "transactions"], ledger: true,
+    schema: transactionDraftSchema,
+    note: "Records include the original draft plus postings/allocations/status. Schema describes draft input, not the full computed record. Use finance_transactions to create a posted mixed batch; finance_ledger edit_transaction/reverse_transaction/restore_transaction/delete_transaction for corrections. All *Minor values are integer sen (RM1 = 100). Never write computed postings directly.",
+  },
+  ledger_accounts: { domain: "finance", path: ["financeLedger", "accounts"], ledger: true, schema: ledgerAccountSchema,
+    note: "Use finance_ledger save_account/delete_account. openingMinor is the balance as of openingDate in sen. Accounts are independent of salary cycles. Use finance_options for existing Portfolio accounts and loans before creating anything; do not duplicate them. For a person use kind:receivable and their pre-existing amount owed (zero for a new shared bill)." },
+  ledger_categories: { domain: "finance", path: ["financeLedger", "categories"], ledger: true, schema: ledgerCategorySchema,
+    note: "Use finance_ledger save_category/delete_category. Emoji, colour and archived state match the UI. Categories shared with transaction entry and monthly budgets." },
   expenses: {
+    note: "Legacy expense records only. New money movements use finance_transactions or finance_ledger, never this collection. Writes are blocked once the transaction ledger is active.",
     domain: "finance",
     path: ["financeExpenses"],
     schema: object({
@@ -169,9 +180,10 @@ export const collections: Record<string, Collection> = {
       start: date,
       end: date,
     }),
-    note: "Month is the salary-cycle label; use create_cycle to calculate configurable boundaries. Deleting a referenced cycle requires removing dependent rows/snapshots in the same batch.",
+    note: "Only transactions and Monthly Budget are salary-cycle scoped. Month is a label; use create_cycle for boundaries. Portfolio master accounts/loans/goals/subscriptions are independent. Deleting a referenced cycle requires resolving dependencies.",
   },
   budget_rows: {
+    note: "Monthly Budget planning rows, not actual transactions. Income rows are planned income only. Commitments are exact bills; editing/deleting a generated portfolio row records an override. Loan/subscription schedules refresh eligible bills. Use copy_previous_budgets to copy only missing spending budgets. Legacy balance rows are historical projections.",
     domain: "finance",
     path: ["financePlanning", "rows"],
     schema: object({
@@ -229,7 +241,7 @@ export const collections: Record<string, Collection> = {
       amount: cash.refine((n) => n > 0, "Amount must be positive."),
       budgetIncluded: z.boolean(),
     }),
-    note: "Flows explain recorded balances; they do not automatically change account valuations.",
+    note: "Legacy observation flows explain recorded balances, not actual money movements. Use finance_transactions kind:transfer for current transfers; legacy flow writes are blocked once the ledger is active.",
   },
   loans: {
     domain: "portfolio",
@@ -434,6 +446,13 @@ export const actionSchema = z.discriminatedUnion("operation", [
     confirmation: z.literal("DELETE_FINANCE_DATA"),
   }),
   z.strictObject({
+    operation: z.literal("finance_transactions"), expectedRevision: z.string(), cycleId: id,
+    drafts: z.array(newTransactionDraftSchema).min(1).max(100),
+    people: z.array(ledgerAccountSchema.refine(a=>a.kind==="receivable", "Only receivable/person accounts belong in people.")).max(100).optional(),
+    allowDuplicates: z.boolean().optional(),
+  }),
+  z.strictObject({ operation:z.literal("copy_previous_budgets"),expectedRevision:z.string(),cycleId:id }),
+  z.strictObject({
     operation: z.literal("finance_ledger"),
     expectedRevision: z.string(),
     action: ledgerActionSchema,
@@ -470,7 +489,7 @@ export const actionSchema = z.discriminatedUnion("operation", [
     cycleId: id,
   }),
   z.strictObject({
-    operation: z.literal("sync_balances"),
+    operation: z.literal("sync_balances").describe("Legacy pre-ledger balance projections only; active ledger workspaces reject this retired action."),
     expectedRevision: z.string(),
     cycleId: id,
   }),
@@ -502,7 +521,8 @@ export function catalog(collection?: string, domain?: string) {
       collection: key,
       domain: def.domain,
       store: def.journal ? "journal" : "workspace",
-      operations: ["create", "read", "update", "delete"],
+      operations: def.ledger ? ["read"] : ["create", "read", "update", "delete"],
+      mutationRoute: def.ledger ? "finance_ledger / finance_transactions; generic batch is blocked" : "batch",
       schema: z.toJSONSchema(def.schema),
       note:
         def.note ??

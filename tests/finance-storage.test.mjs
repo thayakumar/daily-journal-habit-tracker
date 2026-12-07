@@ -191,7 +191,9 @@ test("new ledger accounts appear once in Portfolio and adopted legacy balances a
 test("MCP uses the same ledger mutations and stable retry IDs as the UI", async () => {
   const { act, readView, snapshot } = await import("../worker/src/mcp/data.ts");
   const f = mcpFixture();
-  f.seed();
+  const workspace=createWorkspace();
+  workspace.financePlanning={defaultStartDay:1,cycles:[{id:"january",month:"2026-01",start:"2026-01-01",end:"2026-01-31"}],rows:[]};
+  f.seed(workspace);
   const db = new TursoClient(f.env.TURSO_DATABASE_URL, "", f.fetchSql);
   const account = {
     id: "cash",
