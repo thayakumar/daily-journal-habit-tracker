@@ -25,6 +25,7 @@ export function StatementImport({
   commitments = [],
   settings,
   triggerLabel = "Import screenshot / pasted text",
+  renderReview,
 }: {
   cycle: FinanceCycle;
   existing: FinanceExpense[];
@@ -33,6 +34,7 @@ export function StatementImport({
   commitments?: { id: string; name: string }[];
   settings?: ReactNode;
   triggerLabel?: string;
+  renderReview?: (rows: ImportRow[], complete: (count: number) => void, back: () => void) => ReactNode;
 }) {
   function reviewRows(value: string) {
     const fallback = categoryOptions.find(c => /^(unknown|other expense)$/i.test(c)) ?? categoryOptions[0] ?? "";
@@ -183,7 +185,7 @@ export function StatementImport({
     {open&&<Dialog wide title="Import transactions" onClose={()=>{generation.current++;void worker.current?.terminate();worker.current=null;setBusy(false);setOpen(false);}}>
       <div className="space-y-5 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base">
         <p className="text-base text-[#6E6358]">{dateLabel(cycle.start)} – {dateLabel(cycle.end)}</p>
-        {settings}
+        {!rows.length&&settings}
         {!rows.length ? <>
           <div role="tablist" aria-label="Import source" className="flex gap-2 border-b border-[#E7DDD0]">
             {(["image","text"] as const).map(value=><button type="button" role="tab" aria-selected={source===value} key={value} onClick={()=>setSource(value)} className={`inline-flex min-h-12 items-center gap-2 border-b-2 px-4 py-2 text-base font-semibold ${source===value?"border-[#D95D39] text-[#A83E20]":"border-transparent text-[#6E6358]"}`}>{value==="image"?<Upload className="h-5 w-5" />:<FileText className="h-5 w-5" />}{value==="image"?"Screenshot":"Paste text"}</button>)}
@@ -196,7 +198,7 @@ export function StatementImport({
             <button type="button" className={primaryClass} disabled={busy||!text.trim()} onClick={()=>{const parsed=reviewRows(text);setRows(parsed);setError(parsed.length?"":"No transactions found. Check the pasted text.");}}>Review transactions</button>
           </>}
           {busy&&status&&<p role="status" className="text-base text-[#6E6358]">{status}</p>}
-        </> : <>
+        </> : renderReview ? renderReview(rows, count=>{setOpen(false);setRows([]);setText("");setStatus(`Imported ${count} transactions.`);}, ()=>{setRows([]);setStatus("");}) : <>
           <div className="flex items-center justify-between gap-3"><p className="text-lg font-semibold">{rows.length} transactions</p><button type="button" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-[#6E6358]" onClick={()=>{setRows([]);setStatus("");}}><ArrowLeft className="h-4 w-4" />Change source</button></div>
           <div className="space-y-4">{rows.map((r,i)=>{
             const warning=r.warning.split(" · ").filter(part=>part!=="Check date, description and debit amount").join(" · ");
@@ -219,7 +221,7 @@ export function StatementImport({
           {hasDuplicates&&<label className="flex items-center gap-3 text-base"><input className="h-6 w-6 shrink-0 accent-[#D95D39]" type="checkbox" checked={allowDuplicates} onChange={e=>setAllowDuplicates(e.target.checked)} />These are separate purchases</label>}
         </>}
         {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-800">{error}</p>}
-        {!!rows.length&&<div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-[#E7DDD0] bg-white py-4"><span className="text-base text-[#6E6358]">{selected} selected</span><button type="button" className={primaryClass} disabled={busy||!selected} onClick={save}>Import {selected} transactions</button></div>}
+        {!!rows.length&&!renderReview&&<div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-[#E7DDD0] bg-white py-4"><span className="text-base text-[#6E6358]">{selected} selected</span><button type="button" className={primaryClass} disabled={busy||!selected} onClick={save}>Import {selected} transactions</button></div>}
       </div>
     </Dialog>}
   </>;
