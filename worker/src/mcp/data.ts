@@ -10,7 +10,6 @@ import { emptyLedger } from "../../../src/finance/ledger/model.ts";
 import {
   type LedgerAction,
 } from "../../../src/finance/ledger/actions.ts";
-import { withLedger } from "../../../src/finance/ledger/workspace.ts";
 import {
   ledgerSummary,
   ledgerCategoryTotals,
