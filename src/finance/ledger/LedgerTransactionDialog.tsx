@@ -1,8 +1,9 @@
+import {ReceivableDialog} from "./ReceivableDialog";
 import { useState, useRef, useId } from "react";
 import { FileUp, Plus, Trash2, Tag } from "lucide-react";
 import { EntryCard } from "./EntryCard";
 import { CategoryChoice } from "./CategoryChoice";
-import { occurrenceResult } from "./calculations";
+import { occurrenceResult, accountBalance } from "./calculations";
 import { Dialog } from "../../workspace/Dialog";
 import {
   Field,
@@ -14,7 +15,9 @@ import { localDate, uid } from "../../workspace/model";
 import { uploadFinanceReceipt } from "../../lib/sheets-api";
 import {
   parseMoneyMinor,
+  moneyMinor,
   type FinanceLedger,
+  type LedgerAccount,
   type TransactionDraft,
   type TransactionKind,
 } from "./model";
@@ -61,6 +64,7 @@ export function LedgerTransactionDialog({
   budgetSuggestions = {},
   start,
   end,
+  onAddReceivable,
 }: {
   ledger: FinanceLedger;
   initial?: TransactionDraft;
@@ -74,8 +78,10 @@ export function LedgerTransactionDialog({
   budgetSuggestions?: Record<string,string>;
   start?: string;
   end?: string;
+  onAddReceivable?:(account:LedgerAccount)=>void;
 }) {
   const categoryLabelId=useId();
+  const [addingPerson,setAddingPerson]=useState(false);
   const [draft, setDraft] = useState<TransactionDraft>(() =>
     initial
       ? { ...initial, requestId: uid() }
@@ -132,6 +138,8 @@ export function LedgerTransactionDialog({
     (a) =>
       !a.closedOn || a.id === draft.accountId || a.id === draft.toAccountId,
   );
+  const mainAccounts=accounts.filter(a=>draft.kind==="adjustment"||["bank","cash","wallet"].includes(a.kind)||(["expense","fee","shared_expense"].includes(draft.kind)&&a.kind==="credit")||a.id===initial?.accountId);
+  const categoryGroupLabel=draft.kind==="income"?"Income category":["debt_repayment","asset_purchase","asset_sale"].includes(draft.kind)?"Fees / bill category":"Expense category";
   const categories = ledger.categories.filter(
     (c) =>
       !c.archived &&
@@ -177,7 +185,7 @@ export function LedgerTransactionDialog({
           ? a.kind === "receivable"
           : ["asset_purchase", "asset_sale"].includes(draft.kind)
             ? ["investment", "gold", "other"].includes(a.kind)
-            : true),
+            : draft.kind==="transfer" ? ["bank","cash","wallet","investment","gold","other"].includes(a.kind) : true),
   );
   const mainLabel = [
     "income",
@@ -197,12 +205,17 @@ export function LedgerTransactionDialog({
       : ["asset_purchase", "asset_sale"].includes(draft.kind)
         ? "Asset account"
         : "Transfer to account";
+  const billMatchesType=(o:FinanceLedger["occurrences"][number])=>{
+    if(!o.sourceId?.startsWith("portfolio:loan:"))return true;
+    if(draft.kind!=="debt_repayment")return false;
+    const loanId=accounts.find(a=>a.id===draft.toAccountId)?.loanId;
+    return !!loanId&&o.sourceId===`portfolio:loan:${loanId}:${o.cycleId}`;
+  };
   const refundOptions = ledger.transactions
-    .filter((t) => t.status === "posted" && ["expense", "fee"].includes(t.kind))
-    .map((t) => ({
-      id: t.id,
-      name: `${t.date} · ${t.description} · ${amountInput(t.amountMinor)}`,
-    }));
+    .filter(t=>t.status==="posted"&&["expense","fee"].includes(t.kind))
+    .map(t=>({t,remaining:t.amountMinor-ledger.transactions.filter(r=>r.kind==="refund"&&r.status==="posted"&&r.relatedId===t.id&&r.id!==initial?.id).reduce((sum,r)=>sum+r.amountMinor,0)}))
+    .filter(({t,remaining})=>remaining>0||t.id===initial?.relatedId)
+    .map(({t,remaining})=>({id:t.id,name:`${t.date} · ${t.description} · ${moneyMinor(remaining)} refundable`}));
   function changeKind(kind: TransactionKind) {
     setDraft((d) => ({
       ...d,
@@ -222,6 +235,7 @@ export function LedgerTransactionDialog({
     }));
     setSplits([]);
     setPayments([]);
+    setPrincipal("");setFee("");setAssetValue("");
     setError("");
   }
   async function submit(e: React.FormEvent) {
@@ -230,7 +244,8 @@ export function LedgerTransactionDialog({
     setError("");
     setBusy(true);
     try {
-      if (categoryRelevant && !splits.length && !categories.some(c => c.id === draft.categoryId)) throw Error("Choose a current category.");
+      const needsCategory=categoryRelevant&&(!["debt_repayment","asset_purchase","asset_sale"].includes(draft.kind)||Number(fee||0)>0||isCommitment);
+      if (needsCategory && !splits.length && !categories.some(c => c.id === draft.categoryId)) throw Error("Choose a current category.");
       if (inline && ((start && draft.date < start) || (end && draft.date > end))) throw Error("Choose a date within the selected salary cycle, or switch cycles first.");
       if (isCommitment && !draft.occurrenceId) throw Error("Choose the monthly commitment you paid.");
       const value: TransactionDraft = {
@@ -291,7 +306,7 @@ export function LedgerTransactionDialog({
     }
   }
   return (
-    <Container
+    <><Container
       title={
         initial && ledger.transactions.some((t) => t.id === initial.id)
           ? "Edit transaction"
@@ -308,7 +323,7 @@ export function LedgerTransactionDialog({
             label="Transaction type"
             value={draft.kind}
             onChange={(value) => changeKind(value as TransactionKind)}
-            options={Object.entries(TRANSACTION_NAMES).map(([id, name]) => ({
+            options={Object.entries(TRANSACTION_NAMES).filter(([id])=>!["debt_drawdown","asset_sale"].includes(id)||initial?.kind===id).map(([id, name]) => ({
               id,
               name,
             }))}
@@ -342,6 +357,7 @@ export function LedgerTransactionDialog({
             hint={
               draft.kind === "income"
                 ? "Small credits such as RM0.01 are supported."
+                : draft.kind==="adjustment" ? "Enter the difference, not the final balance. +RM50 increases the recorded balance by RM50; −RM50 reduces it."
                 : ["asset_purchase", "asset_sale"].includes(draft.kind)
                   ? "Enter the amount before fees: purchases pay amount + fees; sales receive amount − fees."
                   : draft.kind === "debt_repayment"
@@ -364,19 +380,17 @@ export function LedgerTransactionDialog({
           <SelectField
             label={mainLabel}
             value={draft.accountId}
-            onChange={(accountId) => setDraft({ ...draft, accountId })}
-            options={accounts}
+            onChange={(accountId) => setDraft({ ...draft, accountId,toAccountId:accountId===draft.toAccountId?"":draft.toAccountId })}
+            options={mainAccounts}
           />
-          {counterpartRelevant && (
-            <SelectField
-              label={counterpartLabel}
-              value={draft.toAccountId ?? ""}
-              onChange={(toAccountId) => setDraft({ ...draft, toAccountId })}
-              options={counterpartAccounts}
-            />
-          )}
+          {counterpartRelevant && <div className="space-y-2">
+            <SelectField label={counterpartLabel} value={draft.toAccountId??""} onChange={toAccountId=>setDraft({...draft,toAccountId,occurrenceId:draft.kind==="debt_repayment"?undefined:draft.occurrenceId})} options={counterpartAccounts}/>
+            {["shared_expense","settlement"].includes(draft.kind)&&onAddReceivable&&<button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-base font-bold text-white hover:bg-indigo-800" onClick={()=>setAddingPerson(true)}><Plus className="h-4 w-4"/>Add person</button>}
+            {draft.toAccountId&&accounts.some(a=>a.id===draft.toAccountId)&&["shared_expense","settlement","debt_repayment"].includes(draft.kind)&&<p className="text-base font-semibold text-[#6E6358]">{draft.kind==="debt_repayment"?"Debt recorded":"Amount owed"}: {moneyMinor(accountBalance({...ledger,transactions:ledger.transactions.filter(t=>t.id!==initial?.id)},accounts.find(a=>a.id===draft.toAccountId)!,draft.date))}</p>}
+            {!counterpartAccounts.length&&<p className="text-base text-[#6E6358]">{["shared_expense","settlement"].includes(draft.kind)?"Add a person to track money owed to you.":["debt_repayment","debt_drawdown"].includes(draft.kind)?"Add a loan in Portfolio → Loans, or reopen a closed account in Finance Settings.":draft.kind==="transfer"?"Add another account before recording a transfer.":"Create an asset and record its current value in Portfolio → Accounts."}</p>}
+          </div>}
           {categoryRelevant && !splits.length && (
-            inline ? <div className="sm:col-span-2"><span id={categoryLabelId} className="mb-3 block text-lg font-bold text-[#332B25]">{draft.kind === "income" ? "Income category" : "Expense category"}</span><div role="group" aria-labelledby={categoryLabelId} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
+            inline ? <div className="sm:col-span-2"><span id={categoryLabelId} className="mb-3 block text-lg font-bold text-[#332B25]">{categoryGroupLabel}</span><div role="group" aria-labelledby={categoryLabelId} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">{categories.map(c=><CategoryChoice key={c.id} category={c} selected={draft.categoryId===c.id} onChange={()=>setDraft({...draft,categoryId:c.id,occurrenceId:undefined,budgetId:budgetSuggestions[c.id]??""})}/>) }</div></div> :
             <SelectField
               label={
                 draft.kind === "income"
@@ -411,6 +425,7 @@ export function LedgerTransactionDialog({
               options={refundOptions}
             />
           )}
+          {draft.kind==="refund"&&!refundOptions.length&&<p className="text-base text-[#6E6358]">No refundable purchases available. Record the original expense first, or check whether it has already been fully refunded.</p>}
           {draft.kind === "shared_expense" && (
             <MoneyField
               label="Amount others owe you (RM)"
@@ -458,7 +473,7 @@ export function LedgerTransactionDialog({
             options={ledger.occurrences
               .filter(
                 (o) =>
-                  (isCommitment && commitmentIds.includes(o.id) && o.state === "scheduled") || o.id === initial?.occurrenceId,
+                  (isCommitment && commitmentIds.includes(o.id) && o.state === "scheduled" && billMatchesType(o)) || o.id === initial?.occurrenceId,
               )
               .map((o) => ({ id: o.id, name: `${o.dueDate} · ${o.name}` }))}
             required={isCommitment}
@@ -703,7 +718,7 @@ export function LedgerTransactionDialog({
         </div>
         {error && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={inline ? "min-h-14 w-full rounded-xl bg-gradient-to-r from-[#D65432] to-[#E96D45] px-4 py-3 text-lg font-bold text-white shadow-[0_5px_14px_#D6543230] transition hover:brightness-95 disabled:opacity-50" : primaryClass} disabled={busy || !accounts.length}>
+          <button type="submit" className={inline ? "min-h-14 w-full rounded-xl bg-gradient-to-r from-[#D65432] to-[#E96D45] px-4 py-3 text-lg font-bold text-white shadow-[0_5px_14px_#D6543230] transition hover:brightness-95 disabled:opacity-50" : primaryClass} disabled={busy || !mainAccounts.length}>
             {busy ? "Saving transaction…" : "Save transaction"}
           </button>
           {(!inline || initial) && <button
@@ -717,5 +732,7 @@ export function LedgerTransactionDialog({
         </div>
       </form>
     </Container>
+    {addingPerson&&onAddReceivable&&<ReceivableDialog date={draft.date} requireBalance={draft.kind==="settlement"} existing={accounts} onSave={account=>{onAddReceivable(account);setDraft({...draft,toAccountId:account.id});}} onClose={()=>setAddingPerson(false)}/>}
+    </>
   );
 }

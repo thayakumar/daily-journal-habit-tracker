@@ -102,3 +102,18 @@ test("existing Portfolio banks are available immediately and connect atomically 
  l=apply(l,{type:'reverse_transaction',id:draft.id},today);
  assert.equal(accountBalance(l,l.accounts.find(a=>a.id===bank.id),today),1034157);
 });
+
+test("Portfolio loans and valued assets are available without duplicate records; loan bills require the matching repayment",async()=>{
+ const {emptyPortfolio}=await import('../src/finance/portfolio-model.ts');const {withLedger}=await import('../src/finance/ledger/workspace.ts');
+ const p=emptyPortfolio();const terms={principal:1000,balance:500,apr:0,payment:100,rateType:'reducing',asOf:today,nextDue:today,startDate:today,planName:''};p.loans=[{...terms,id:'loan-a',name:'Education loan'},{...terms,id:'loan-b',name:'Shopping loan'}];
+ p.accounts=[{id:'gold',name:'Gold',kind:'gold',liquid:false,costBasis:0,maskedRef:'',vaultUrl:'',planName:'',trackingFrom:today}];p.snapshots=[{id:'value',accountId:'gold',cycleId:'',phase:'current',date:today,value:200,units:0,price:0,updatedAt:today+'T00:00:00Z'}];
+ const planning={...plan,rows:[...plan.rows,{id:'portfolio:loan:loan-a:cycle',cycleId:'cycle',kind:'commitment',name:'Education loan',amount:100,categories:[],liquid:false}]};
+ let l=fresh();const choices=entryLedger(l,planning,p);assert.equal(choices.accounts.filter(a=>a.loanId).length,2);assert.equal(choices.accounts.find(a=>a.portfolioAccountId==='gold').openingMinor,20000);assert.equal(l.accounts.length,1);
+ const draft={id:'repay-a',requestId:'repay-a',kind:'debt_repayment',date:today,description:'Loan payment',amountMinor:10000,principalMinor:10000,accountId:'mae',toAccountId:'portfolio-loan:loan-a',occurrenceId:'plan:portfolio:loan:loan-a:cycle'};
+ for(const a of [...entryDependencies(l,choices,draft),{type:'create_transaction',draft}])l=apply(l,a,today);
+ assert.equal(accountBalance(l,l.accounts.find(a=>a.id==='portfolio-loan:loan-a'),today),40000);assert.equal(occurrenceResult(l,draft.occurrenceId).outstandingMinor,0);
+ const w=withLedger({financeLedger:l,financePlanning:planning,financePortfolio:p},l);assert.equal(w.financePortfolio.loans.filter(loan=>loan.id==='loan-a').length,1);
+ let wrong=fresh();const bad={...draft,id:'bad',requestId:'bad',toAccountId:'portfolio-loan:loan-b'};for(const a of entryDependencies(wrong,choices,bad))wrong=apply(wrong,a,today);
+ assert.throws(()=>apply(wrong,{type:'create_transaction',draft:bad},today),/selected loan/);
+ assert.throws(()=>apply(wrong,{type:'create_transaction',draft:{...bad,id:'expense',requestId:'expense',kind:'expense',categoryId:'expense:0',toAccountId:undefined}},today),/Loan \/ card repayment/);
+});

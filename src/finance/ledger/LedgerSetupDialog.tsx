@@ -155,7 +155,7 @@ export function LedgerSetupDialog({
                   "other",
                 ]
               : ["expense", "income"]
-            ).map((id) => ({ id, name: id.replaceAll("_", " ") }))}
+            ).map((id) => ({ id, name: id==="receivable"?"Person / money owed to you":id.replaceAll("_", " ") }))}
           />
         )}
         {entity === "account" && <Field label="Account opened on (optional)"><input aria-label="Account opened on (optional)" className={inputClass} type="date" max={start} value={openedOn} onChange={e=>setOpenedOn(e.target.value)} /></Field>}

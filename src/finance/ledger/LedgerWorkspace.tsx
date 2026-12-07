@@ -150,12 +150,12 @@ export function LedgerWorkspace({
           <LedgerStatementImport ledger={ledger} choices={choices} commitmentIds={commitmentIds} start={from} end={to} onSave={saveBatch} />
         </div>
         {savedNotice && <Notice>{savedNotice}</Notice>}
-        {!choices.accounts.length && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
+        {!choices.accounts.some(a=>["bank","cash","wallet","credit"].includes(a.kind)) && <Notice>Add your opening bank or cash balance in Finance Settings before recording transactions. <button type="button" className="underline font-semibold" onClick={onManageAccounts}>Set up an account</button></Notice>}
         <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
-          <LedgerTransactionDialog key={`${from}:${to}:${entryVersion}`} inline ledger={choices} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
+          <LedgerTransactionDialog key={`${from}:${to}:${entryVersion}`} inline ledger={choices} start={from} end={to} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onAddReceivable={account=>saveBatch([{type:"save_account",account}])} onSave={saveTransaction} onClose={()=>setEdit(undefined)} />
           <LedgerHistory ledger={ledger} start={from} end={to} onSync={onSync} onEdit={draft=>{setEdit(draft);setSavedNotice("");}} onReceipt={url=>setReceipt(receiptPreviewUrl(url))} onReverse={(id,restore)=>run({type:restore?"restore_transaction":"reverse_transaction",id})} onDelete={permanentlyDelete} />
         </div>
-        {edit && <LedgerTransactionDialog key={edit.id} inline modal ledger={choices} initial={edit} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onSave={saveTransaction} onClose={()=>setEdit(undefined)}/>}
+        {edit && <LedgerTransactionDialog key={edit.id} inline modal ledger={choices} initial={edit} commitmentIds={commitmentIds} budgetSuggestions={budgetSuggestions} receiptReady={receiptReady} financeResetId={data.financeReset?.id} onAddReceivable={account=>saveBatch([{type:"save_account",account}])} onSave={saveTransaction} onClose={()=>setEdit(undefined)}/>}
       </>}
       {section === "accounts" && (
         <div className="space-y-3">
