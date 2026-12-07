@@ -166,6 +166,7 @@ export function Portfolio({
         s.financePortfolio ?? emptyPortfolio(),
         next,
         today,
+        linked?.financeLedger ?? s.financeLedger,
       );
       const result = {
         ...s,

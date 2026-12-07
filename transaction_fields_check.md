@@ -37,7 +37,7 @@ Common to all types: description, amount, date and the relevant main account; re
 
 ## Loan schedules versus loan availability
 
-Loan availability for repayment is independent of the salary cycle. Monthly bills are date-filtered: a payment due on 10 January is outside a cycle ending 27 December and belongs in the next applicable budget. No due date or payment amount is changed just to make a loan appear in the current budget.
+Loan availability for repayment is independent of the salary cycle. Monthly bills are date-filtered: a payment due on 10 January is outside a cycle ending 27 December and belongs in the next applicable budget. No due date or payment amount is changed just to make a loan appear in the current budget. Updating a loan schedule refreshes unedited, payment-unlinked generated loan bills in the open and future cycles. Reopening Monthly Budget also repairs stale generated rows. Manually overridden, payment-linked and closed-cycle bills retain their history.
 
 The isolated scenario uses two synthetic loans, a 26 November–27 December cycle and a 28 December–27 January cycle. The December loan appears in the first cycle; the 10 January loan appears in the second. Both remain selectable for repayment, including an early repayment before the scheduled due date.
 
