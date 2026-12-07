@@ -65,6 +65,7 @@ export function LedgerTransactionDialog({
   start,
   end,
   onAddReceivable,
+  reviewOnly = false,
 }: {
   ledger: FinanceLedger;
   initial?: TransactionDraft;
@@ -79,6 +80,7 @@ export function LedgerTransactionDialog({
   start?: string;
   end?: string;
   onAddReceivable?:(account:LedgerAccount)=>void;
+  reviewOnly?: boolean;
 }) {
   const categoryLabelId=useId();
   const [addingPerson,setAddingPerson]=useState(false);
@@ -308,7 +310,7 @@ export function LedgerTransactionDialog({
   return (
     <><Container
       title={
-        initial && ledger.transactions.some((t) => t.id === initial.id)
+        reviewOnly ? "Review imported transaction" : initial && ledger.transactions.some((t) => t.id === initial.id)
           ? "Edit transaction"
           : inline ? "New transaction" : "Record transaction"
       }
@@ -677,7 +679,7 @@ export function LedgerTransactionDialog({
             onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
           />
         </Field>}
-        <div className={inline ? "text-base" : "rounded-xl border border-[#E7DDD0] p-3 text-base"}>
+        {!reviewOnly&&<div className={inline ? "text-base" : "rounded-xl border border-[#E7DDD0] p-3 text-base"}>
           {draft.receiptUrl && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 break-all text-[#6E6358]">
@@ -715,11 +717,11 @@ export function LedgerTransactionDialog({
               history.
             </p>
           )}
-        </div>
+        </div>}
         {error && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={inline ? "min-h-14 w-full rounded-xl bg-gradient-to-r from-[#D65432] to-[#E96D45] px-4 py-3 text-lg font-bold text-white shadow-[0_5px_14px_#D6543230] transition hover:brightness-95 disabled:opacity-50" : primaryClass} disabled={busy || !mainAccounts.length}>
-            {busy ? "Saving transaction…" : "Save transaction"}
+            {busy ? "Checking transaction…" : reviewOnly ? "Use this transaction" : "Save transaction"}
           </button>
           {(!inline || initial) && <button
             type="button"
