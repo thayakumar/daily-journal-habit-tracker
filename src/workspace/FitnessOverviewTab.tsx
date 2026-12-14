@@ -122,17 +122,17 @@ export function FitnessOverviewTab({
       {/* Top Bento Row: Terracotta Consistency Hero + Joined Core KPI Strips */}
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Terracotta Consistency Hero */}
-        <section className="rounded-2xl bg-gradient-to-br from-[#D95D39] to-[#B94626] p-5 text-white shadow-sm lg:col-span-5">
+        <section className="rounded-2xl bg-[#C84E2B] p-5 text-white shadow-[0_2px_6px_rgba(36,32,29,0.08)] lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
+              <p className="text-xs font-medium text-white/85">
                 Workout consistency
               </p>
               <div className="mt-1.5 flex items-baseline gap-2.5">
-                <span className="font-display text-4xl font-extrabold tabular-nums">
+                <span className="font-display text-4xl font-semibold tabular-nums">
                   {stats.consistencyPct}%
                 </span>
-                <span className="text-xs font-semibold text-white/85">
+                <span className="text-xs font-medium text-white/85">
                   {stats.workedOutDays} of {stats.totalDays} days
                 </span>
               </div>
@@ -144,13 +144,13 @@ export function FitnessOverviewTab({
 
           {/* Worked out vs Rest proportion bar */}
           <div className="mt-4">
-            <div className="h-2.5 overflow-hidden rounded-full bg-white/25">
+            <div className="h-2 overflow-hidden rounded-full bg-white/25">
               <div
-                className="h-full rounded-full bg-white transition-all duration-300"
+                className="h-full rounded-full bg-white transition-[width] duration-300 ease-out"
                 style={{ width: `${stats.consistencyPct}%` }}
               />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-white/85 tabular-nums">
+            <div className="mt-1.5 flex items-center justify-between text-xs font-medium text-white/90 tabular-nums">
               <span>Worked out: {stats.workedOutDays}d</span>
               <span>Rest / missed: {stats.missedDays}d</span>
             </div>
@@ -159,26 +159,26 @@ export function FitnessOverviewTab({
           {/* Streaks strip inside hero */}
           <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-3.5 text-center">
             <div className="rounded-xl bg-white/12 px-2 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-white/75">
+              <p className="text-[11px] font-medium text-white/80">
                 Current
               </p>
-              <p className="mt-0.5 font-display text-base font-bold tabular-nums">
+              <p className="mt-0.5 font-display text-base font-semibold tabular-nums">
                 {stats.currentStreak}d
               </p>
             </div>
             <div className="rounded-xl bg-white/12 px-2 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-white/75">
+              <p className="text-[11px] font-medium text-white/80">
                 Best streak
               </p>
-              <p className="mt-0.5 font-display text-base font-bold tabular-nums">
+              <p className="mt-0.5 font-display text-base font-semibold tabular-nums">
                 {stats.longestStreak}d
               </p>
             </div>
             <div className="rounded-xl bg-white/12 px-2 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-white/75">
+              <p className="text-[11px] font-medium text-white/80">
                 All-time
               </p>
-              <p className="mt-0.5 font-display text-base font-bold tabular-nums">
+              <p className="mt-0.5 font-display text-base font-semibold tabular-nums">
                 {stats.totalAllTimeDays}d
               </p>
             </div>
@@ -316,21 +316,21 @@ export function FitnessOverviewTab({
                         {wk.daysWorkedOut}
                       </span>
                       <div
-                        className={`w-full max-w-[30px] rounded-t-lg transition-all duration-300 ${
+                        className={`w-full max-w-[30px] rounded-t-lg transition-[height,background-color] duration-300 ease-out ${
                           wk.daysWorkedOut === 0
                             ? "bg-[#EFE8DC]"
                             : wk.hitTarget
                               ? "bg-[#356651]"
                               : wk.isCurrentWeek
-                                ? "bg-[#D95D39]"
+                                ? "bg-[#C84E2B]"
                                 : "bg-[#E29379]"
                         }`}
                         style={{ height: `${heightPct}%` }}
                       />
                     </div>
                     <span
-                      className={`mt-1.5 truncate text-[10px] font-semibold tabular-nums ${
-                        wk.isCurrentWeek ? "text-[#D95D39]" : "text-[#6E6358]"
+                      className={`mt-1.5 truncate text-[11px] font-medium tabular-nums ${
+                        wk.isCurrentWeek ? "text-[#C84E2B]" : "text-[#6E6358]"
                       }`}
                     >
                       {wk.isCurrentWeek ? "Now" : wk.label.split(" ")[1]}
@@ -341,7 +341,7 @@ export function FitnessOverviewTab({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#EFE8DC] pt-3 text-[11px] font-medium text-[#6E6358]">
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#EFE8DC] pt-3 text-xs font-medium text-[#6E6358]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#356651]" />
               Target met
@@ -351,7 +351,7 @@ export function FitnessOverviewTab({
               Below target
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#D95D39]" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#C84E2B]" />
               This week
             </span>
           </div>
@@ -361,18 +361,18 @@ export function FitnessOverviewTab({
         <section className="clay-card rounded-2xl p-4 sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="font-display text-base font-bold text-[#24201D]">
+              <h3 className="font-display text-base font-semibold text-[#24201D]">
                 Activity calendar
               </h3>
               <p className="mt-0.5 text-xs text-[#6E6358]">
-                Last 5 weeks — tap any past day to open or log that session.
+                Last 5 weeks — tap any past day to open or log that session
               </p>
             </div>
             <CalendarDays className="h-4 w-4 shrink-0 text-[#6E6358]" />
           </div>
 
           <div className="mt-4">
-            <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold uppercase tracking-wide text-[#8C8073]">
+            <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-[#6E6358]">
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
                 <span key={d}>{d}</span>
               ))}
@@ -393,7 +393,7 @@ export function FitnessOverviewTab({
                             ? `${cell.date}: Worked out (${cell.setCount} sets, ${cell.cardioMinutes} min)`
                             : `${cell.date}: Rest day`
                       }
-                      className={`flex aspect-square min-h-9 flex-col items-center justify-center rounded-xl border text-xs font-bold tabular-nums transition-transform hover:scale-[1.03] disabled:cursor-default disabled:opacity-35 disabled:hover:scale-100 ${
+                      className={`flex aspect-square min-h-9 flex-col items-center justify-center rounded-xl border text-xs font-semibold tabular-nums transition-[opacity,border-color,transform] duration-150 hover:opacity-90 active:scale-[0.97] disabled:cursor-default disabled:opacity-35 disabled:hover:opacity-35 disabled:active:scale-100 ${
                         HEATMAP_STYLES[cell.intensity]
                       } ${
                         cell.isToday
@@ -409,7 +409,7 @@ export function FitnessOverviewTab({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE8DC] pt-3 text-[11px] font-medium text-[#6E6358]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFE8DC] pt-3 text-xs font-medium text-[#6E6358]">
             <span>Intensity</span>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1">
@@ -425,7 +425,7 @@ export function FitnessOverviewTab({
                 Strong
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#D95D39]" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#C84E2B]" />
                 Intense
               </span>
             </div>
@@ -437,12 +437,12 @@ export function FitnessOverviewTab({
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Training Mix & Weekday Pattern */}
         <section className="clay-card rounded-2xl p-4 sm:p-5">
-          <h3 className="font-display text-base font-bold text-[#24201D]">
+          <h3 className="font-display text-base font-semibold text-[#24201D]">
             Training mix & weekday rhythm
           </h3>
           <p className="mt-0.5 text-xs text-[#6E6358]">
             Strength vs. cardio balance and which days of the week you train
-            most.
+            most
           </p>
 
           {/* Strength vs Cardio Split Bar */}
@@ -452,7 +452,7 @@ export function FitnessOverviewTab({
                 <Dumbbell className="h-3.5 w-3.5" />
                 Strength {stats.strengthSharePct}%
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#B84727]">
+              <span className="inline-flex items-center gap-1.5 text-[#A83E20]">
                 <Activity className="h-3.5 w-3.5" />
                 Cardio {stats.cardioSharePct}%
               </span>
@@ -466,12 +466,12 @@ export function FitnessOverviewTab({
               )}
               {stats.cardioSharePct > 0 && (
                 <div
-                  className="h-full bg-[#D95D39]"
+                  className="h-full bg-[#C84E2B]"
                   style={{ width: `${stats.cardioSharePct}%` }}
                 />
               )}
             </div>
-            <p className="mt-2 text-[11px] text-[#6E6358] tabular-nums">
+            <p className="mt-2 text-xs text-[#6E6358] tabular-nums">
               {stats.strengthSessions} strength{" "}
               {stats.strengthSessions === 1 ? "exercise" : "exercises"} ·{" "}
               {stats.cardioSessions} cardio{" "}
@@ -486,10 +486,10 @@ export function FitnessOverviewTab({
                 key={w.label}
                 className="grid grid-cols-[2.2rem_1fr_2rem] items-center gap-2 text-xs"
               >
-                <span className="font-semibold text-[#5C5248]">{w.label}</span>
+                <span className="font-medium text-[#5C5248]">{w.label}</span>
                 <div className="h-2.5 overflow-hidden rounded-full bg-[#F1EAE0]">
                   <div
-                    className="h-full rounded-full bg-[#356651] transition-all duration-300"
+                    className="h-full rounded-full bg-[#356651] transition-[width] duration-300 ease-out"
                     style={{ width: `${w.pct}%` }}
                   />
                 </div>

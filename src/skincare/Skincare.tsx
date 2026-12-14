@@ -239,7 +239,7 @@ export default function Skincare({
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[#D95D39]"
+                    className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#C84E2B]"
                   />
                 )}
               </button>

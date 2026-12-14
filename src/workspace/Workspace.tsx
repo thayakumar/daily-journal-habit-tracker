@@ -299,11 +299,11 @@ export default function WorkspaceApp() {
         </div>
         <nav
           aria-label="Main navigation"
-          className="flex-1 space-y-4 overflow-y-auto px-3 pb-4"
+          className="flex-1 space-y-5 overflow-y-auto px-3 pb-4"
         >
           {NAV_GROUPS.map((group) => (
             <div key={group.id}>
-              <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6E6358]">
+              <div className="px-3 pb-1.5 text-xs font-medium text-[#6E6358]">
                 {group.label}
               </div>
               <div className="space-y-0.5">
@@ -588,14 +588,14 @@ export default function WorkspaceApp() {
                         >
                           <span className="truncate">{t.label}</span>
                           {openCount > 0 && (
-                            <span className="rounded-full bg-[#FBECE7] px-1.5 text-[10px] font-bold tabular-nums text-[#B84727]">
+                            <span className="rounded-md bg-[#FBECE7] px-1.5 text-[11px] font-medium tabular-nums text-[#A83E20]">
                               {openCount}
                             </span>
                           )}
                           {active && (
                             <span
                               aria-hidden="true"
-                              className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[#D95D39]"
+                              className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#C84E2B]"
                             />
                           )}
                         </button>

@@ -708,7 +708,7 @@ export function LedgerTransactionDialog({
         </div>}
         {error && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={inline ? "min-h-14 w-full rounded-xl bg-gradient-to-r from-[#D65432] to-[#E96D45] px-4 py-3 text-lg font-bold text-white shadow-[0_5px_14px_#D6543230] transition hover:brightness-95 disabled:opacity-50" : primaryClass} disabled={busy || !mainAccounts.length}>
+          <button type="submit" className={inline ? "min-h-14 w-full rounded-xl bg-[#C84E2B] px-4 py-3 text-lg font-semibold text-white shadow-[0_1px_2px_rgba(36,32,29,0.08)] transition-[background-color,transform] duration-150 hover:bg-[#B24120] active:scale-[0.98] disabled:opacity-50" : primaryClass} disabled={busy || !mainAccounts.length}>
             {busy ? "Checking transaction…" : reviewOnly ? "Use this transaction" : "Save transaction"}
           </button>
           {(!inline || initial) && <button

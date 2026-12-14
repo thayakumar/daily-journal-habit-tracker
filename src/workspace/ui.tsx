@@ -46,15 +46,15 @@ export class RoomErrorBoundary extends Component<
   }
 }
 export const inputClass =
-  "w-full rounded-xl border border-[#DFD5C6] bg-white px-3.5 py-2.5 text-sm text-[#24201D] placeholder:text-[#7C7064] shadow-[inset_0_1px_2px_rgba(58,44,32,0.03)] outline-none transition-colors focus:border-[#D95D39] focus:ring-4 focus:ring-[#FBECE7]";
+  "w-full rounded-xl border border-[#DFD5C6] bg-white px-3.5 py-2.5 text-sm text-[#24201D] placeholder:text-[#7C7064] shadow-[inset_0_1px_2px_rgba(36,32,29,0.03)] outline-none transition-colors duration-150 focus:border-[#C84E2B] focus:ring-4 focus:ring-[#FBECE7]";
 export const primaryClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#D95D39] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_2px_8px_-2px_rgba(217,93,57,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] transition duration-150 hover:bg-[#C04C2B] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#C84E2B] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(36,32,29,0.08)] transition-[background-color,transform] duration-150 hover:bg-[#B24120] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
 export const secondaryClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#DFD5C6] bg-white px-3.5 py-2 text-sm font-medium text-[#3B342E] shadow-[0_1px_2px_rgba(58,44,32,0.04)] transition duration-150 hover:border-[#CFC1AE] hover:bg-[#FAF7F2] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#DFD5C6] bg-white px-3.5 py-2 text-sm font-medium text-[#3B342E] shadow-[0_1px_2px_rgba(36,32,29,0.04)] transition-[background-color,border-color,transform] duration-150 hover:border-[#CFC1AE] hover:bg-[#FAF7F2] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
 export const compactPrimaryClass =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[#D95D39] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_6px_-2px_rgba(217,93,57,0.45)] transition duration-150 hover:bg-[#C04C2B] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-[#C84E2B] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(36,32,29,0.08)] transition-[background-color,transform] duration-150 hover:bg-[#B24120] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
 export const compactSecondaryClass =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#3B342E] shadow-[0_1px_2px_rgba(58,44,32,0.04)] transition duration-150 hover:border-[#CFC1AE] hover:bg-[#FAF7F2] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3B342E] shadow-[0_1px_2px_rgba(36,32,29,0.04)] transition-[background-color,border-color,transform] duration-150 hover:border-[#CFC1AE] hover:bg-[#FAF7F2] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed";
 
 export function SectionHeader({
   title,
@@ -74,13 +74,13 @@ export function SectionHeader({
       <div className="flex min-w-0 items-center gap-2">
         <span
           aria-hidden="true"
-          className={`h-4 w-1 shrink-0 rounded-full ${accent === "sage" ? "bg-[#356651]" : "bg-[#D95D39]"}`}
+          className={`h-4 w-1 shrink-0 rounded-full ${accent === "sage" ? "bg-[#356651]" : "bg-[#C84E2B]"}`}
         />
-        <h2 className="font-display truncate text-[15px] font-bold text-[#24201D] sm:text-base">
+        <h2 className="font-display truncate text-[15px] font-semibold text-[#24201D] sm:text-base">
           {title}
         </h2>
         {count !== undefined && (
-          <span className="rounded-full bg-[#EFE8DC] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#5C5248]">
+          <span className="rounded-md bg-[#EFE8DC] px-2 py-0.5 text-xs font-medium tabular-nums text-[#5C5248]">
             {count}
           </span>
         )}

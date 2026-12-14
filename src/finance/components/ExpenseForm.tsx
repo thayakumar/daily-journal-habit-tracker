@@ -443,7 +443,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             id="btn-submit-expense"
             type="submit"
             disabled={isSubmitting || (!!receiptFile && !receiptReady)}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D95D39] py-2.5 text-base font-semibold text-white shadow-[0_2px_8px_-2px_rgba(217,93,57,0.45)] transition duration-150 hover:bg-[#C04C2B] active:scale-[0.98] disabled:bg-[#D5C9B9]"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#C84E2B] py-2.5 text-base font-semibold text-white shadow-[0_1px_2px_rgba(36,32,29,0.08)] transition-[background-color,transform] duration-150 hover:bg-[#B24120] active:scale-[0.98] disabled:bg-[#D5C9B9]"
           >
             {isSubmitting ? (
               <>

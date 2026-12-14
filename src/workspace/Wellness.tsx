@@ -191,7 +191,7 @@ export function Meals({
                     : "border-[#E7DDD0] bg-white text-[#5C5248]"
               }`}
             >
-              <span className="text-[10px] font-semibold uppercase opacity-80">
+              <span className="text-[11px] font-medium opacity-80">
                 {new Date(`${d}T12:00`).toLocaleDateString("en", {
                   weekday: "narrow",
                 })}

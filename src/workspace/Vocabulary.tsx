@@ -145,7 +145,7 @@ export function Vocabulary({
                     </p>
                   </td>
                   <td className="mt-2 block min-w-0 md:mt-0 md:table-cell md:w-[36%] md:px-4 md:py-3 md:align-top">
-                    <p className="whitespace-pre-wrap break-words border-l-2 border-[#E8B8A9] pl-2.5 text-xs italic leading-relaxed text-[#5C5248] [overflow-wrap:anywhere] md:border-l-0 md:pl-0 md:not-italic sm:text-sm">
+                    <p className="whitespace-pre-wrap break-words border-l-2 border-[#E8B8A9] pl-2.5 text-xs leading-relaxed text-[#5C5248] [overflow-wrap:anywhere] md:border-l-0 md:pl-0 sm:text-sm">
                       {entry.example}
                     </p>
                   </td>
