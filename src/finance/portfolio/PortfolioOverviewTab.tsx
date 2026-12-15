@@ -102,21 +102,21 @@ export function PortfolioOverviewTab({
       {/* Row 1 — Terracotta Net Worth Hero + 2x2 Primary Bento Grid */}
       <div className="grid gap-3 lg:grid-cols-12">
         <div
-          className={`flex min-w-0 flex-col justify-between rounded-[22px] p-5 lg:col-span-5 ${
+          className={`flex min-w-0 flex-col justify-between rounded-2xl p-5 lg:col-span-5 ${
             totals.netWorth < 0
               ? "border border-[#E8B8A9] bg-[#FBECE7] text-[#9A381D]"
-              : "bg-gradient-to-br from-[#D95D39] to-[#B84727] text-white shadow-[0_12px_28px_-12px_rgba(184,71,39,0.55)]"
+              : "bg-[#C84E2B] text-white shadow-[0_2px_6px_rgba(36,32,29,0.08)]"
           }`}
         >
           <p
-            className={`flex items-center justify-between gap-2 text-base font-semibold ${
-              totals.netWorth < 0 ? "text-[#9A381D]" : "text-white/85"
+            className={`flex items-center justify-between gap-2 text-base font-medium ${
+              totals.netWorth < 0 ? "text-[#9A381D]" : "text-white/90"
             }`}
           >
             Recorded net worth
             <InfoButton label="Recorded net worth" inverse={totals.netWorth>=0}>{detail("Recorded net worth")}</InfoButton>
           </p>
-          <p className="mt-2 break-words font-display text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+          <p className="mt-2 break-words font-display text-3xl font-semibold tabular-nums sm:text-4xl">
             {money(totals.netWorth)}
           </p>
 

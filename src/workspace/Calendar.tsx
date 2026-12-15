@@ -145,7 +145,7 @@ export function CalendarPanel({
         </div>
 
         {/* Clean Clay Calendar Grid */}
-        <section className="clay-card rounded-[22px] p-3 sm:p-5">
+        <section className="clay-card rounded-2xl p-3 sm:p-5">
           <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
               <div

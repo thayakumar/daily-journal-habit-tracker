@@ -44,7 +44,7 @@ export const NAV: readonly NavEntry[] = [
     id: "overview",
     label: "Overview",
     group: "daily",
-    description: "Every room on your daily shelf.",
+    description: "Every room on your daily shelf",
   },
   // Row 1 — Daily rhythm
   {
@@ -52,21 +52,21 @@ export const NAV: readonly NavEntry[] = [
     label: "Habits",
     group: "daily",
     asset: "habits",
-    description: "Daily check-ins and recurring routines.",
+    description: "Daily check-ins and recurring routines",
   },
   {
     id: "meals",
     label: "Meals",
     group: "daily",
     asset: "meals",
-    description: "Weekly breakfast, lunch, dinner, and snacks.",
+    description: "Weekly breakfast, lunch, dinner, and snacks",
   },
   {
     id: "skincare",
     label: "Skincare",
     group: "wellbeing",
     asset: "skincare",
-    description: "Morning and night shelf, products, and notes.",
+    description: "Morning and night shelf, products, and notes",
   },
   // Row 2 — Life & money
   {
@@ -74,28 +74,28 @@ export const NAV: readonly NavEntry[] = [
     label: "Finance",
     group: "life",
     asset: "finance",
-    description: "Expenses, monthly cycles, receipts, and net worth.",
+    description: "Expenses, monthly cycles, receipts, and net worth",
   },
   {
     id: "fitness",
     label: "Fitness",
     group: "wellbeing",
     asset: "fitness",
-    description: "Workouts, dated sets, and cardio sessions.",
+    description: "Workouts, dated sets, and cardio sessions",
   },
   {
     id: "calendar",
     label: "Calendar",
     group: "life",
     asset: "calendar",
-    description: "Upcoming dates, holidays, and time off.",
+    description: "Upcoming dates, holidays, and time off",
   },
   {
     id: "vehicles",
     label: "Vehicles",
     group: "life",
     asset: "vehicles",
-    description: "Renewals, mileage, and service logs.",
+    description: "Renewals, mileage, and service logs",
   },
   // Row 3 — Mind & system
   {
@@ -103,28 +103,28 @@ export const NAV: readonly NavEntry[] = [
     label: "Brain dump",
     group: "mind",
     asset: "dump",
-    description: "Unfiltered notes whenever something crosses your mind.",
+    description: "Unfiltered notes whenever something crosses your mind",
   },
   {
     id: "personal",
     label: "Todo",
     group: "mind",
     asset: "personal",
-    description: "Errands, groceries, wishlist, and watch list.",
+    description: "Errands, groceries, wishlist, and watch list",
   },
   {
     id: "ideas",
     label: "Ideas",
     group: "mind",
     asset: "ideas",
-    description: "Saved links, references, and notes for later.",
+    description: "Saved links, references, and notes for later",
   },
   {
     id: "vocabulary",
     label: "Vocabulary",
     group: "mind",
     asset: "vocabulary",
-    description: "New words, meanings, and examples to keep.",
+    description: "New words, meanings, and examples to keep",
   },
   {
     id: "vault",
@@ -132,14 +132,14 @@ export const NAV: readonly NavEntry[] = [
     group: "life",
     asset: "vault",
     description:
-      "Passwords, usernames, and login details in your encrypted vault.",
+      "Passwords, usernames, and login details in your encrypted vault",
   },
   {
     id: "settings",
     label: "Settings & backup",
     group: "system",
     asset: "settings",
-    description: "Workspace name, sync status, and JSON backups.",
+    description: "Workspace name, sync status, and JSON backups",
   },
 ] as const;
 
