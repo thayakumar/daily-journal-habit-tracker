@@ -1,6 +1,7 @@
 import { LedgerCategorySettings } from "./LedgerCategorySettings";
 import { LedgerStatementImport } from "./LedgerStatementImport";
 import { LedgerHistory } from "./LedgerHistory";
+import { AccountHistoryDialog } from "./AccountHistoryDialog";
 import { entryLedger, entryDependencies } from "./entry-plans";
 import { LegacyFinanceHistory } from "./LegacyFinanceHistory";
 import { Dialog } from "../../workspace/Dialog";
@@ -52,6 +53,7 @@ export function LedgerWorkspace({
   const ledger = data.financeLedger ?? emptyLedger();
   const [section, setSection] = useState(mode === "settings" ? "accounts" : "transactions");
   const [edit, setEdit] = useState<TransactionDraft | null>();
+  const [historyAccountId, setHistoryAccountId] = useState<string | null>(null);
   const [setup, setSetup] = useState<{
     entity: SetupEntity;
     id?: string;
@@ -243,7 +245,14 @@ export function LedgerWorkspace({
           {ledger.accounts.map((a) => (
             <div className="rounded-xl border bg-white p-4" key={a.id}>
               <strong>
-                {a.name} ·{" "}
+                <button
+                  type="button"
+                  onClick={() => setHistoryAccountId(a.id)}
+                  className="text-left underline decoration-[#DFD5C6] underline-offset-4 transition-colors hover:text-[#C84E2B] hover:decoration-[#C84E2B]"
+                >
+                  {a.name}
+                </button>{" "}
+                ·{" "}
                 {a.openingDate > to
                   ? "No reviewed balance for this date"
                   : moneyMinor(accountBalance(ledger, a, to))}
@@ -253,14 +262,23 @@ export function LedgerWorkspace({
                 {a.openingDate} ({a.openingCutoff} of day)
                 {a.closedOn ? ` · closed ${a.closedOn}` : ""}
               </p>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button
+                  type="button"
+                  className={secondaryClass}
+                  onClick={() => setHistoryAccountId(a.id)}
+                >
+                  View history
+                </button>
+                <button
+                  type="button"
                   className={secondaryClass}
                   onClick={() => setSetup({ entity: "account", id: a.id })}
                 >
                   Edit / close
                 </button>
                 <button
+                  type="button"
                   className={secondaryClass}
                   onClick={() => remove("account", a.id)}
                 >
@@ -346,6 +364,49 @@ export function LedgerWorkspace({
             className="h-[65vh] w-full rounded-xl border"
           />
         </Dialog>
+      )}
+      {historyAccountId &&
+        (() => {
+          const acc = ledger.accounts.find((a) => a.id === historyAccountId);
+          if (!acc) return null;
+          const snapshots = acc.portfolioAccountId
+            ? (data.financePortfolio?.snapshots ?? []).filter(
+                (s) => s.accountId === acc.portfolioAccountId,
+              )
+            : [];
+          return (
+            <AccountHistoryDialog
+              accountName={acc.name}
+              accountKind={acc.kind}
+              ledger={ledger}
+              ledgerAccount={acc}
+              snapshots={snapshots}
+              onEdit={(draft) => {
+                setEdit(draft);
+                setSavedNotice("");
+              }}
+              onReceipt={(url) => setReceipt(receiptPreviewUrl(url))}
+              onClose={() => setHistoryAccountId(null)}
+            />
+          );
+        })()}
+      {mode === "settings" && edit && (
+        <LedgerTransactionDialog
+          key={edit.id}
+          inline
+          modal
+          ledger={choices}
+          initial={edit}
+          commitmentIds={commitmentIds}
+          budgetSuggestions={budgetSuggestions}
+          receiptReady={receiptReady}
+          financeResetId={data.financeReset?.id}
+          onAddReceivable={(account) =>
+            saveBatch([{ type: "save_account", account }])
+          }
+          onSave={saveTransaction}
+          onClose={() => setEdit(undefined)}
+        />
       )}
       {setup && (
         <LedgerSetupDialog

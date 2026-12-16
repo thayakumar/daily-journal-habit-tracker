@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUp, ArrowDown, Pencil, Plus } from "lucide-react";
+import { ArrowUp, ArrowDown, Pencil, Plus, Search, X } from "lucide-react";
 import {
   localDate,
   uid,
@@ -9,7 +9,12 @@ import {
   type Workspace,
 } from "./model";
 import { Dialog } from "./Dialog";
-import { orderedList, moveListItem } from "./list-order";
+import {
+  orderedList,
+  moveListItem,
+  filterAndSortListItems,
+  type ListSort,
+} from "./list-order";
 import {
   Card,
   Circle,
@@ -43,6 +48,8 @@ export function ListPanel({
   const [filter, setFilter] = useState<"active" | "done" | "archived">(
     "active",
   );
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<ListSort>("manual");
   const all = orderedList(data.items, kind, month);
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [editError, setEditError] = useState("");
@@ -53,11 +60,13 @@ export function ListPanel({
     (i) => !wishlistExpired(i, today) && i.done,
   ).length;
   const archivedCount = all.filter((i) => wishlistExpired(i, today)).length;
-  const items = all.filter((i) =>
+  const tabItems = all.filter((i) =>
     filter === "archived"
       ? wishlistExpired(i, today)
       : !wishlistExpired(i, today) && i.done === (filter === "done"),
   );
+  const items = filterAndSortListItems(tabItems, search, sort);
+  const canReorder = sort === "manual" && !search.trim();
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -139,7 +148,7 @@ export function ListPanel({
               type="date"
               value={due}
               onChange={(e) => setDue(e.target.value)}
-              className="min-h-9 rounded-xl border border-[#DFD5C6] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-medium text-[#24201D] outline-none focus:border-[#D95D39] focus:bg-white focus:ring-2 focus:ring-[#FBECE7]"
+              className="min-h-9 rounded-xl border border-[#DFD5C6] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-medium text-[#24201D] outline-none focus:border-[#C84E2B] focus:bg-white focus:ring-2 focus:ring-[#FBECE7]"
             />
           </div>
         )}
@@ -159,7 +168,7 @@ export function ListPanel({
               onClick={() => setFilter(f)}
               className={`relative min-h-10 px-3 py-2 text-xs font-semibold capitalize transition-colors ${
                 isSelected
-                  ? "text-[#D95D39]"
+                  ? "text-[#C84E2B]"
                   : "text-[#6E6358] hover:text-[#24201D]"
               }`}
             >
@@ -170,12 +179,47 @@ export function ListPanel({
               {isSelected && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#D95D39]"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#C84E2B]"
                 />
               )}
             </button>
           );
         })}
+      </div>
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E6358]" />
+          <input
+            type="search"
+            aria-label={`Search ${title.toLowerCase()}`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={`Search ${title.toLowerCase()}…`}
+            className="min-h-10 w-full min-w-0 rounded-xl border border-[#DFD5C6] bg-[#FAF7F2] py-1.5 pl-9 pr-8 text-sm text-[#24201D] placeholder:text-[#7C7064] outline-none transition-colors focus:border-[#C84E2B] focus:bg-white focus:ring-2 focus:ring-[#FBECE7]"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label={`Clear ${title.toLowerCase()} search`}
+              onClick={() => setSearch("")}
+              className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[#6E6358] hover:bg-[#EFE8DC] hover:text-[#24201D]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <select
+          aria-label={`Sort ${title.toLowerCase()}`}
+          value={sort}
+          onChange={(e) => setSort(e.target.value as ListSort)}
+          className="min-h-10 shrink-0 rounded-xl border border-[#DFD5C6] bg-white px-3 py-1.5 text-xs font-medium text-[#3B342E] outline-none transition-colors focus:border-[#C84E2B] focus:ring-2 focus:ring-[#FBECE7] sm:text-sm"
+        >
+          <option value="manual">Sort: Manual order</option>
+          <option value="name-asc">Sort: Name (A–Z)</option>
+          <option value="name-desc">Sort: Name (Z–A)</option>
+          <option value="due-asc">Sort: Due date (Soonest)</option>
+          <option value="due-desc">Sort: Due date (Latest)</option>
+        </select>
       </div>
       {items.length ? (
         <ul className="divide-y divide-[#EFE8DC]">
@@ -202,9 +246,11 @@ export function ListPanel({
                 >
                   {item.text}
                 </p>
-                <span className="text-[10px] font-semibold text-[#8C8073]">
-                  Priority {index + 1}
-                </span>
+                {canReorder && (
+                  <span className="text-[11px] font-medium text-[#8C8073]">
+                    Priority {index + 1}
+                  </span>
+                )}
                 {item.due && (
                   <p
                     className={`mt-0.5 text-xs tabular-nums ${item.due < today && !item.done ? "font-medium text-[#C04C2B]" : "text-[#6E6358]"}`}
@@ -234,36 +280,39 @@ export function ListPanel({
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
-                {([-1, 1] as const).map((direction) => (
-                  <button
-                    key={direction}
-                    type="button"
-                    aria-label={`Move ${item.text} ${direction < 0 ? "up" : "down"}`}
-                    title={direction < 0 ? "Higher priority" : "Lower priority"}
-                    disabled={
-                      direction < 0 ? index === 0 : index === items.length - 1
-                    }
-                    className="flex min-h-10 min-w-10 items-center justify-center rounded-xl text-[#6E6358] hover:bg-[#F3EDE3] disabled:opacity-25"
-                    onClick={() =>
-                      update((s) => ({
-                        ...s,
-                        items: moveListItem(
-                          s.items,
-                          kind,
-                          item.id,
-                          items[index + direction]?.id,
-                          month,
-                        ),
-                      }))
-                    }
-                  >
-                    {direction < 0 ? (
-                      <ArrowUp className="h-4 w-4" />
-                    ) : (
-                      <ArrowDown className="h-4 w-4" />
-                    )}
-                  </button>
-                ))}
+                {canReorder &&
+                  ([-1, 1] as const).map((direction) => (
+                    <button
+                      key={direction}
+                      type="button"
+                      aria-label={`Move ${item.text} ${direction < 0 ? "up" : "down"}`}
+                      title={
+                        direction < 0 ? "Higher priority" : "Lower priority"
+                      }
+                      disabled={
+                        direction < 0 ? index === 0 : index === items.length - 1
+                      }
+                      className="flex min-h-10 min-w-10 items-center justify-center rounded-xl text-[#6E6358] hover:bg-[#F3EDE3] disabled:opacity-25"
+                      onClick={() =>
+                        update((s) => ({
+                          ...s,
+                          items: moveListItem(
+                            s.items,
+                            kind,
+                            item.id,
+                            items[index + direction]?.id,
+                            month,
+                          ),
+                        }))
+                      }
+                    >
+                      {direction < 0 ? (
+                        <ArrowUp className="h-4 w-4" />
+                      ) : (
+                        <ArrowDown className="h-4 w-4" />
+                      )}
+                    </button>
+                  ))}
                 <Delete
                   label={`Delete ${item.text}`}
                   onClick={() =>
@@ -277,6 +326,19 @@ export function ListPanel({
             </li>
           ))}
         </ul>
+      ) : search.trim() ? (
+        <div className="rounded-xl border border-dashed border-[#EAE2D6] bg-[#FAF7F2] px-4 py-6 text-center">
+          <p className="text-sm font-medium text-[#5C5248]">
+            No items match “{search.trim()}”
+          </p>
+          <button
+            type="button"
+            className={`${secondaryClass} mt-3`}
+            onClick={() => setSearch("")}
+          >
+            Clear search
+          </button>
+        </div>
       ) : (
         <Empty
           compact
@@ -341,19 +403,17 @@ export function ListPanel({
                 }
               />
             </Field>
-            {showDue && (
-              <Field label="Due date">
-                <input
-                  aria-label="Edit due date"
-                  type="date"
-                  className={inputClass}
-                  value={editing.due}
-                  onChange={(e) =>
-                    setEditing({ ...editing, due: e.target.value })
-                  }
-                />
-              </Field>
-            )}
+            <Field label="Due date (optional)">
+              <input
+                aria-label="Edit due date"
+                type="date"
+                className={inputClass}
+                value={editing.due}
+                onChange={(e) =>
+                  setEditing({ ...editing, due: e.target.value })
+                }
+              />
+            </Field>
             {kind === "wishlist" && (
               <Field label="Saved date">
                 <input

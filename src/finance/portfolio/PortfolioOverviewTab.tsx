@@ -17,12 +17,18 @@ export function PortfolioOverviewTab({
   totals,
   summary,
   recon,
+  onInspectAccount,
 }: {
   p: FinancePortfolio;
   cycle: FinanceCycle | undefined;
   totals: ReturnType<typeof portfolioTotals>;
   summary: ReturnType<typeof summarizeCycle> | null;
   recon: ReturnType<typeof cycleReconciliation> | null;
+  onInspectAccount?: (account: {
+    id: string;
+    name: string;
+    kind: string;
+  }) => void;
 }) {
   const monthlyObligations = useMemo(
     () =>
@@ -245,12 +251,20 @@ export function PortfolioOverviewTab({
           ) : (
             <div className="divide-y divide-[#EFE8DC]">
               {totals.values.map(({ account, snapshot }) => (
-                <div
+                <button
                   key={account.id}
-                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                  type="button"
+                  onClick={() =>
+                    onInspectAccount?.({
+                      id: account.id,
+                      name: account.name,
+                      kind: account.kind,
+                    })
+                  }
+                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-[#FAF7F2] first:pt-1 last:pb-1"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-base font-semibold text-[#24201D]">
+                    <p className="truncate text-base font-semibold text-[#24201D] underline decoration-[#DFD5C6] underline-offset-4">
                       {account.name}
                     </p>
                     <p className="mt-0.5 text-base text-[#6E6358]">
@@ -262,7 +276,7 @@ export function PortfolioOverviewTab({
                   <p className="shrink-0 font-display text-base font-bold tabular-nums text-[#24201D] sm:text-base">
                     {snapshot ? money(snapshot.value) : "No valuation"}
                   </p>
-                </div>
+                </button>
               ))}
             </div>
           )}
