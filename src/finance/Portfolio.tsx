@@ -38,6 +38,10 @@ import {
 } from "./portfolio/PortfolioSubsGoalsTab";
 import { PortfolioSimulatorTab } from "./portfolio/PortfolioSimulatorTab";
 import { PortfolioEditorDialog } from "./portfolio/PortfolioEditorDialog";
+import { AccountHistoryDialog } from "./ledger/AccountHistoryDialog";
+import { findLedgerAccountForPortfolio } from "./ledger/history-filter";
+import { Dialog } from "../workspace/Dialog";
+import { receiptPreviewUrl } from "./receipts";
 
 export function Portfolio({
   data,
@@ -76,6 +80,16 @@ export function Portfolio({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [importPhase, setImportPhase] = useState<Phase>("current");
+  const [historyAccount, setHistoryAccount] = useState<{
+    id: string;
+    name: string;
+    kind: string;
+  } | null>(null);
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const ledger = useMemo(
+    () => data.financeLedger ?? emptyLedger(),
+    [data.financeLedger],
+  );
 
   const totals = useMemo(() => portfolioTotals(p), [p]);
   const summary = useMemo(() => {
@@ -615,6 +629,7 @@ export function Portfolio({
           totals={totals}
           summary={summary}
           recon={recon}
+          onInspectAccount={setHistoryAccount}
         />
       )}
       {tab === "accounts" && (
@@ -628,6 +643,7 @@ export function Portfolio({
           onCarry={carry}
           onImportBalances={importBalances}
           onOpen={open}
+          onInspectAccount={setHistoryAccount}
           renderAction={renderAction}
           renderAdd={renderAdd}
         />
@@ -685,6 +701,36 @@ export function Portfolio({
           onSave={save}
           onClose={() => setEditor(null)}
         />
+      )}
+      {historyAccount && (
+        <AccountHistoryDialog
+          accountName={historyAccount.name}
+          accountKind={historyAccount.kind}
+          ledger={ledger}
+          ledgerAccount={findLedgerAccountForPortfolio(
+            ledger,
+            historyAccount.id,
+            historyAccount.name,
+          )}
+          snapshots={p.snapshots.filter(
+            (s) => s.accountId === historyAccount.id,
+          )}
+          onReceipt={(url) => setReceiptUrl(receiptPreviewUrl(url))}
+          onClose={() => setHistoryAccount(null)}
+        />
+      )}
+      {receiptUrl && (
+        <Dialog
+          title="Receipt preview"
+          wide
+          onClose={() => setReceiptUrl(null)}
+        >
+          <iframe
+            title="Transaction receipt"
+            src={receiptUrl}
+            className="h-[65vh] w-full rounded-xl border"
+          />
+        </Dialog>
       )}
     </div>
   );

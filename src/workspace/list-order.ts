@@ -41,3 +41,47 @@ export function moveListItem(
       : item,
   );
 }
+
+export type ListSort =
+  | "manual"
+  | "name-asc"
+  | "name-desc"
+  | "due-asc"
+  | "due-desc";
+
+function compareName(a: ListItem, b: ListItem): number {
+  return a.text.localeCompare(b.text, undefined, {
+    sensitivity: "base",
+    numeric: true,
+  });
+}
+
+export function filterAndSortListItems(
+  items: ListItem[],
+  search: string,
+  sort: ListSort,
+): ListItem[] {
+  const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = tokens.length
+    ? items.filter((item) => {
+        const haystack =
+          `${item.text} ${item.due ?? ""} ${item.created ?? ""}`.toLowerCase();
+        return tokens.every((tok) => haystack.includes(tok));
+      })
+    : items;
+
+  if (sort === "manual") return filtered;
+
+  return [...filtered].sort((a, b) => {
+    if (sort === "name-asc") return compareName(a, b);
+    if (sort === "name-desc") return compareName(b, a);
+    const aDue = (a.due || "").trim();
+    const bDue = (b.due || "").trim();
+    if (!aDue && !bDue) return compareName(a, b);
+    if (!aDue) return 1;
+    if (!bDue) return -1;
+    const cmp = sort === "due-asc" ? aDue.localeCompare(bDue) : bDue.localeCompare(aDue);
+    return cmp || compareName(a, b);
+  });
+}
+

@@ -15,6 +15,8 @@ import {
   CloudOff,
   LayoutGrid,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Sparkles,
   Wallet,
@@ -127,6 +129,25 @@ export default function WorkspaceApp() {
 
   const [tab, setTab] = useState<Tab>(currentTab);
   const [menu, setMenu] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState<boolean>(() => {
+    try {
+      return (
+        typeof localStorage !== "undefined" &&
+        localStorage.getItem("my-space-nav-collapsed") === "1"
+      );
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem("my-space-nav-collapsed", navCollapsed ? "1" : "0");
+      }
+    } catch {
+      /* Ignore storage restrictions */
+    }
+  }, [navCollapsed]);
   const [personalTab, setPersonalTab] = useState<
     "personal" | "wishlist" | "grocery" | "watch"
   >("personal");
@@ -264,7 +285,7 @@ export default function WorkspaceApp() {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[#E7DDD0] bg-white transition-transform duration-200 ease-out lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[#E7DDD0] bg-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"} ${navCollapsed ? "lg:-translate-x-full" : "lg:translate-x-0"}`}
       >
         <div className="flex items-center justify-between gap-2 px-4 pb-4 pt-5 sm:px-5">
           <a
@@ -295,6 +316,15 @@ export default function WorkspaceApp() {
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#DFD5C6] bg-[#FAF7F2] text-[#5C5248] transition-colors hover:bg-[#F3EDE3] lg:hidden"
           >
             <X className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Hide navigation"
+            title="Hide navigation"
+            onClick={() => setNavCollapsed(true)}
+            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DFD5C6] bg-[#FAF7F2] text-[#5C5248] transition-colors hover:bg-[#F3EDE3] hover:text-[#24201D] lg:flex"
+          >
+            <PanelLeftClose className="h-4 w-4" />
           </button>
         </div>
         <nav
@@ -342,7 +372,9 @@ export default function WorkspaceApp() {
           )}
         </div>
       </aside>
-      <div className="lg:pl-64">
+      <div
+        className={`transition-[padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${navCollapsed ? "lg:pl-0" : "lg:pl-64"}`}
+      >
         <header className="sticky top-0 z-30 border-b border-[#E7DDD0] bg-[#FAF7F2]/92 px-3.5 py-2 backdrop-blur-md sm:px-6 lg:px-8 lg:py-2.5">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -354,6 +386,17 @@ export default function WorkspaceApp() {
               >
                 <Menu className="h-5 w-5" />
               </button>
+              {navCollapsed && (
+                <button
+                  type="button"
+                  className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DFD5C6] bg-white text-[#5C5248] shadow-xs transition-colors hover:bg-[#F3EDE3] hover:text-[#24201D] lg:flex"
+                  aria-label="Show navigation"
+                  title="Show navigation"
+                  onClick={() => setNavCollapsed(false)}
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </button>
+              )}
               {tab !== "overview" && heading.asset && (
                 <ClayObject
                   name={heading.asset}

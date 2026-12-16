@@ -32,6 +32,7 @@ export function PortfolioAccountsTab({
   onCarry,
   onImportBalances,
   onOpen,
+  onInspectAccount,
   renderAction,
   renderAdd,
 }: {
@@ -48,6 +49,11 @@ export function PortfolioAccountsTab({
     existing?: object,
     seed?: PortfolioDraft,
   ) => void;
+  onInspectAccount?: (account: {
+    id: string;
+    name: string;
+    kind: string;
+  }) => void;
   renderAction: (
     entity: PortfolioEntity,
     row: { id: string; name?: string },
@@ -87,7 +93,19 @@ export function PortfolioAccountsTab({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="min-w-0 flex-1 break-words text-lg font-bold">
-                        {a.name}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onInspectAccount?.({
+                              id: a.id,
+                              name: a.name,
+                              kind: a.kind,
+                            })
+                          }
+                          className="text-left underline decoration-[#DFD5C6] underline-offset-4 transition-colors hover:text-[#C84E2B] hover:decoration-[#C84E2B]"
+                        >
+                          {a.name}
+                        </button>
                       </h3>
                       <p className="mt-1 text-base capitalize text-[#8C8073]">
                         {a.kind}
@@ -111,6 +129,21 @@ export function PortfolioAccountsTab({
                     </p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
+                    {onInspectAccount && (
+                      <button
+                        type="button"
+                        className={secondaryClass}
+                        onClick={() =>
+                          onInspectAccount({
+                            id: a.id,
+                            name: a.name,
+                            kind: a.kind,
+                          })
+                        }
+                      >
+                        View history
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={false}
