@@ -66,6 +66,7 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 950 },
   });
+  await context.addInitScript(()=>sessionStorage.setItem("login-vault.view","old"));
   let offline = false,
     holdNextSave = false,
     releaseSave = null;
@@ -188,7 +189,7 @@ try {
   }
   await mkdir("work/vault-todo",{recursive:true});
   await page.screenshot({path:"work/vault-todo/vault.png",fullPage:true});
-  const otherContext=await browser.newContext({viewport:{width:360,height:844}});await otherContext.route("https://vault.test/**",routeApi);
+  const otherContext=await browser.newContext({viewport:{width:360,height:844}});await otherContext.addInitScript(()=>sessionStorage.setItem("login-vault.view","old"));await otherContext.route("https://vault.test/**",routeApi);
   const second=await otherContext.newPage();await second.goto(base+"#vault");
   // A second browser gets an isolated list without submitting credentials or replacing the cloud copy.
   const cloudRow = () => f.db.prepare("SELECT * FROM kv_state WHERE key='login-vault'").get();
@@ -286,7 +287,7 @@ try {
     animations: "disabled",
   });
   // Idle time no longer locks the vault, including while a save is in flight.
-  const lateContext=await browser.newContext();await lateContext.route("https://vault.test/**",routeApi);
+  const lateContext=await browser.newContext();await lateContext.addInitScript(()=>sessionStorage.setItem("login-vault.view","old"));await lateContext.route("https://vault.test/**",routeApi);
   const late=await lateContext.newPage();await late.goto(base+"#vault");
   await late.getByRole("button",{name:"Connect previous vault",exact:true}).click();
   await late.getByLabel("Existing vault password",{exact:true}).fill(master);
@@ -313,7 +314,7 @@ try {
   assert.equal(resetState.id,reset.resetId);
   // A brand-new vault starts without any create/unlock form and survives reload.
   f.db.prepare("DELETE FROM kv_state WHERE key='login-vault'").run();
-  const freshContext=await browser.newContext();await freshContext.route("https://vault.test/**",routeApi);
+  const freshContext=await browser.newContext();await freshContext.addInitScript(()=>sessionStorage.setItem("login-vault.view","old"));await freshContext.route("https://vault.test/**",routeApi);
   const fresh=await freshContext.newPage();await fresh.goto(base+"#vault");
   await fresh.getByRole("button",{name:"Add login",exact:true}).waitFor();
   assert.equal(await fresh.getByLabel("Existing vault password",{exact:true}).count(),0);

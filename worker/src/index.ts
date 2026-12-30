@@ -1,5 +1,6 @@
 import {exportFinanceMedia,restoreFinanceMedia} from "./finance-media-backup.ts";
 import { handleVaultRequest } from "./vault.ts";
+import { handleLoginsRequest } from "./logins.ts";
 import { handleMcpRequest } from "./mcp/server.ts";
 import { TursoClient } from "./turso.ts";
 import {
@@ -214,6 +215,9 @@ export async function handleWorkerRequest(
   try {
     if (new URL(request.url).pathname === "/vault") {
       return await handleVaultRequest(request, env, fetchImpl);
+    }
+    if (new URL(request.url).pathname === "/logins") {
+      return await handleLoginsRequest(request, env, fetchImpl);
     }
     const db = new TursoClient(
       env.TURSO_DATABASE_URL,

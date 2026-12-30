@@ -21,6 +21,25 @@ export interface VaultKeys {
   token: string;
   salt: string;
 }
+export function isVaultEntries(value: unknown): value is VaultEntry[] {
+  return (
+    Array.isArray(value) &&
+    new Set(value.map((v) => v?.id)).size === value.length &&
+    value.every(
+      (v) =>
+        v &&
+        [
+          "id",
+          "title",
+          "username",
+          "password",
+          "website",
+          "notes",
+          "updatedAt",
+        ].every((k) => typeof v[k] === "string"),
+    )
+  );
+}
 export function toBase64(bytes: Uint8Array): string {
   let raw = "";
   for (const byte of bytes) raw += String.fromCharCode(byte);
@@ -121,23 +140,6 @@ export async function decryptVault(
     fromBase64(envelope.ciphertext),
   );
   const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
-  if (
-    !Array.isArray(value) ||
-    new Set(value.map((v) => v?.id)).size !== value.length ||
-    !value.every(
-      (v) =>
-        v &&
-        [
-          "id",
-          "title",
-          "username",
-          "password",
-          "website",
-          "notes",
-          "updatedAt",
-        ].every((k) => typeof v[k] === "string"),
-    )
-  )
-    throw Error("Invalid vault contents.");
+  if (!isVaultEntries(value)) throw Error("Invalid vault contents.");
   return value;
 }

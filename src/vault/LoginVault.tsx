@@ -19,8 +19,89 @@ import {
 } from "../workspace/ui";
 import { useVault } from "./useVault";
 import type { VaultEntry } from "./crypto";
+import { acceptLink, privateLink } from "./link";
+import { useSharedLogins } from "./useSharedLogins";
 type Vault = ReturnType<typeof useVault>;
-export default function LoginVault({cloudEnabled}:{cloudEnabled:boolean}) {
+const VIEW = "login-vault.view";
+export default function LoginVault({ cloudEnabled }: { cloudEnabled: boolean }) {
+  const [old, setOld] = useState(() => sessionStorage.getItem(VIEW) === "old");
+  function show(next: boolean) {
+    sessionStorage.setItem(VIEW, next ? "old" : "shared");
+    setOld(next);
+  }
+  return (
+    <div className="space-y-6">
+      {old ? <PreviousVault cloudEnabled={cloudEnabled} /> : <SharedLogins />}
+      <div className="mx-auto max-w-4xl">
+        <button type="button" className="min-h-10 text-base font-medium text-[#6E6358] underline underline-offset-4"
+          onClick={() => show(!old)}>
+          {old ? "Back to my logins" : "Open old vault"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SharedLogins() {
+  const shared = useSharedLogins();
+  const [copied, setCopied] = useState("");
+  async function copyLink() {
+    const link = privateLink(shared.key);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("Link copied. Open it on your other device.");
+    } catch {
+      setCopied(link);
+    }
+  }
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 [&_label]:text-base [&_input]:text-base [&_button]:text-base">
+      <h2 className="sr-only lg:hidden">Login Vault</h2>
+      {shared.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-700">{shared.error}</p>}
+      {!shared.key || shared.badLink ? <LinkForm /> : shared.list ? (
+        <>
+          <VaultContents entries={shared.list.entries} busy={shared.busy} save={shared.save} />
+          <div className="space-y-2 border-t border-[#E7DDD0] pt-4">
+            <button type="button" className={secondaryClass} onClick={() => void copyLink()}>
+              <Copy className="h-4 w-4" /> Copy link for another device
+            </button>
+            <p className="text-sm text-[#6E6358]">Anyone with this link can see your logins.</p>
+            {copied && <p role="status" className="break-all text-sm text-[#6E6358]">{copied}</p>}
+          </div>
+        </>
+      ) : shared.error ? (
+        <button type="button" className={primaryClass} disabled={shared.busy} onClick={() => void shared.load()}>Try again</button>
+      ) : <p role="status">Loading your logins…</p>}
+    </div>
+  );
+}
+
+function LinkForm() {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <Card title="Open your logins on this device">
+      <p className="mb-4 text-base text-[#6E6358]">Open your private link here, or paste it below. You only do this once per device.</p>
+      <form className="max-w-md space-y-4" onSubmit={(e) => {
+        e.preventDefault();
+        try {
+          setError(acceptLink(text) ? "" : "That link is incomplete. Copy the whole link and try again.");
+        } catch {
+          setError("Allow browser storage for this site, then try again.");
+        }
+      }}>
+        <Field label="Private link">
+          <input aria-label="Private link" className={inputClass} required autoComplete="off" autoCapitalize="none"
+            spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+        </Field>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button type="submit" className={primaryClass}>Show my logins</button>
+      </form>
+    </Card>
+  );
+}
+
+function PreviousVault({cloudEnabled}:{cloudEnabled:boolean}) {
   const vault = useVault(cloudEnabled || Boolean(import.meta.env.VITE_API_URL));
   const [showBrowser, setShowBrowser] = useState(false);
   const [connect, setConnect] = useState(false);
@@ -293,7 +374,7 @@ function LoginForm({ editor, setEditor, busy, submit, cancel }: {
           setDetails(false);
           setShow(false);
         } else {
-          setError("Could not save this login. Check browser storage or reload if another tab made changes.");
+          setError("Not saved yet. See the message at the top, then try again.");
         }
       }}
     >

@@ -8,7 +8,17 @@ Every item has Edit, higher-priority (up), lower-priority (down), and Delete con
 
 Priority 1 is the first item in the current filtered list. Arrows exchange the item with the visible neighbor, without changing the other lists. Completed/archived items retain their places in the full list. The stored optional numeric `priority` survives normal cloud sync and three-way merges. Existing items without it retain their original order. Newly added unranked items follow ranked items. Reordering also updates physical array order so legacy Apps Script table round-trips retain that order even without a new priority column. MCP's `tasks` collection accepts the optional `priority` field.
 
-## Login Vault
+## Shared logins (main Login Vault page)
+
+One list, the same on every device. There is no vault password and no encryption: records are stored as readable JSON in the `shared-logins` row of the Turso database.
+
+Open the private link (`…/#vault-key=<key>`) once on each device. The browser remembers it, and **Copy link for another device** copies it again. Anyone with the link can read and change the list, so treat it like a password. The list needs an internet connection.
+
+`POST /logins` checks the key against `VAULT_LINK_HASH` in `worker/wrangler.toml`, the SHA-256 of a random 256-bit key. The key itself is never committed. To replace a leaked link, generate a new random 32-byte base64url key, put its SHA-256 there and push. Saves use a revision check so devices cannot silently overwrite each other. The row is excluded from `getAll`, planner exports, Sheets and MCP.
+
+Logins from the earlier browser-only list are copied in once per browser; the originals stay in place.
+
+## Old vault (Open old vault)
 
 Enter a service, username and password on the page and select **Add login**. Expand **Website and notes** for optional details. Search by service, username or website. Use the eye icon on an entry to hide or show that password, or the copy button to copy it.
 
