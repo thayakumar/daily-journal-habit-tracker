@@ -10,6 +10,8 @@ Priority 1 is the first item in the current filtered list. Arrows exchange the i
 
 ## Login Vault
 
+Enter a service, username and password on the page and select **Add login**. Expand **Website and notes** for optional details. Search by service, username or website. Use the eye icon on an entry to hide or show that password, or the copy button to copy it.
+
 Login Vault opens automatically on a remembered browser. Anyone with access to that browser profile can view the saved logins. Use a private device with a screen lock.
 
 When the app finds an existing encrypted vault without a matching device key, it opens a **separate browser-only list**. Saving here leaves the previous vault untouched. These logins stay in this browser profile and are lost if site data is cleared or the device is lost. They are excluded from cloud sync and planner backups.

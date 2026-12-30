@@ -336,8 +336,8 @@ export function SettingsPanel({
           )}
           <p className="mt-3 text-xs leading-relaxed text-[#6E6358]">
             Keep a backup before clearing browser data or switching devices.
-            Login Vault has its own encrypted backup inside the Login Vault
-            page.
+            Planner backups exclude Login Vault. Clearing site data deletes
+            browser-only logins and can remove access to your connected vault.
           </p>
         </Card>
       </div>

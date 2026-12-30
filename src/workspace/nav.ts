@@ -131,8 +131,7 @@ export const NAV: readonly NavEntry[] = [
     label: "Login Vault",
     group: "life",
     asset: "vault",
-    description:
-      "Passwords, usernames, and login details in your encrypted vault",
+    description: "Save and find your usernames and passwords",
   },
   {
     id: "settings",
