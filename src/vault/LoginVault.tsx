@@ -21,32 +21,55 @@ import { useVault } from "./useVault";
 import type { VaultEntry } from "./crypto";
 type Vault = ReturnType<typeof useVault>;
 export default function LoginVault({cloudEnabled}:{cloudEnabled:boolean}) {
-  const vault=useVault(cloudEnabled || Boolean(import.meta.env.VITE_API_URL));
-  return <div className="mx-auto max-w-4xl space-y-5 [&_.text-xs]:text-base [&_.text-sm]:text-base [&_input]:text-base [&_label]:text-base">
-    <h2 className="text-2xl font-semibold">Login Vault</h2>
-    {vault.error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-700">{vault.error}</p>}
-    {vault.session&&/another device/i.test(vault.error)&&<button type="button" className={secondaryClass} disabled={vault.busy} onClick={()=>void vault.loadLatest()}>Use latest saved list</button>}
-    {vault.session ? <VaultContents vault={vault} /> : vault.opening ? <p role="status">Loading your logins…</p> : vault.needsConnection ? <ConnectExisting vault={vault} /> : <button type="button" className={primaryClass} disabled={vault.busy} onClick={()=>void vault.retryOpen()}>Try again</button>}
+  const vault = useVault(cloudEnabled || Boolean(import.meta.env.VITE_API_URL));
+  const [showBrowser, setShowBrowser] = useState(false);
+  const [connect, setConnect] = useState(false);
+  const browserOnly = vault.needsConnection || (showBrowser && vault.browserList);
+  return <div className="mx-auto max-w-4xl space-y-5 [&_label]:text-base [&_input]:text-base [&_button]:text-base">
+    <h2 className="text-2xl font-semibold text-[#3A3330]">Login Vault</h2>
+    {vault.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-700">{vault.error}</p>}
+    {vault.session && /another device/i.test(vault.error) &&
+      <button type="button" className={secondaryClass} disabled={vault.busy} onClick={() => void vault.loadLatest()}>Use latest saved list</button>}
+    {vault.session && vault.browserList &&
+      <button type="button" className={secondaryClass} disabled={vault.busy} onClick={() => setShowBrowser(!showBrowser)}>
+        {browserOnly ? "Open connected vault" : "Open browser-only logins"}
+      </button>}
+    {vault.opening ? <p role="status">Loading your logins…</p> : browserOnly ? <>
+      <div className="space-y-2 rounded-xl bg-[#F5EFE9] p-4 text-base text-[#574940]">
+        <p className="font-semibold">Saved only in this browser</p>
+        <p>Anyone using this browser profile can open these logins. Clearing site data removes them.</p>
+        {vault.needsConnection && <>
+          <p>Your previous vault is still encrypted and separate from this list.</p>
+          <button type="button" className="font-semibold underline underline-offset-4" aria-expanded={connect}
+            disabled={vault.busy} onClick={() => setConnect(!connect)}>
+            {connect ? "Cancel connection" : "Connect previous vault"}
+          </button>
+        </>}
+      </div>
+      {vault.needsConnection && connect && <ConnectExisting vault={vault} />}
+      <VaultContents key="browser" entries={vault.browserList?.entries ?? []} busy={vault.busy} save={vault.saveBrowserList} />
+    </> : vault.session ?
+      <VaultContents key="connected" entries={vault.session.entries} busy={vault.busy} save={vault.save} /> :
+      <button type="button" className={primaryClass} disabled={vault.busy} onClick={() => void vault.retryOpen()}>Try again</button>}
   </div>;
 }
 function ConnectExisting({vault}:{vault:Vault}) {
   const [password,setPassword]=useState("");
-  return <Card title="Keep your existing logins">
-    <p className="mb-4 text-base text-[#6E6358]">Enter the old vault password once. This device will open your saved logins automatically after that.</p>
-    <form className="max-w-md space-y-4 [&_label]:text-base [&_input]:text-base [&_select]:text-base [&_textarea]:text-base [&_button]:text-base" onSubmit={e=>{e.preventDefault();void vault.unlock(password,false);}}>
+  return <Card title="Connect previous vault">
+    <p className="mb-4 text-base text-[#6E6358]">If you set a vault password, enter it once to open that list. Browser-only logins stay separate.</p>
+    <form className="max-w-md space-y-4 [&_label]:text-base [&_input]:text-base [&_button]:text-base" onSubmit={e=>{e.preventDefault();void vault.unlock(password,false);}}>
       <Field label="Existing vault password"><input aria-label="Existing vault password" type="password" autoComplete="current-password" className={inputClass} required value={password} onChange={e=>setPassword(e.target.value)} /></Field>
       <button type="submit" className={primaryClass} disabled={vault.busy}>{vault.busy?"Connecting…":"Keep my saved logins"}</button>
     </form>
   </Card>;
 }
-function VaultContents({ vault }: { vault: Vault }) {
+function VaultContents({ entries, busy, save }: Pick<Vault, "busy" | "save"> & { entries: VaultEntry[] }) {
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<VaultEntry | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [notice, setNotice] = useState("");
   const [editError, setEditError] = useState("");
-  const entries = vault.session!.entries;
   const filtered = entries
     .filter((entry) =>
       `${entry.title} ${entry.username} ${entry.website}`
@@ -81,7 +104,7 @@ function VaultContents({ vault }: { vault: Vault }) {
         />
         <button
           className={primaryClass}
-          disabled={vault.busy}
+          disabled={busy}
           onClick={() =>
             open({
               id: uid(),
@@ -114,7 +137,7 @@ function VaultContents({ vault }: { vault: Vault }) {
                 <div className="flex">
                   <button
                     type="button"
-                    disabled={vault.busy}
+                    disabled={busy}
                     aria-label={`Edit ${entry.title}`}
                     className="flex min-h-10 min-w-10 items-center justify-center"
                     onClick={() => open(entry)}
@@ -125,10 +148,10 @@ function VaultContents({ vault }: { vault: Vault }) {
                     label={`Delete ${entry.title}`}
                     onClick={() => {
                       if (
-                        !vault.busy &&
+                        !busy &&
                         confirm(`Delete login for ${entry.title}?`)
                       )
-                        void vault.save(
+                        void save(
                           entries.filter((i) => i.id !== entry.id),
                         );
                     }}
@@ -241,10 +264,10 @@ function VaultContents({ vault }: { vault: Vault }) {
                 title: editor.title.trim(),
                 updatedAt: new Date().toISOString(),
               };
-              void vault
-                .save([...entries.filter((i) => i.id !== entry.id), entry])
+              void save([...entries.filter((i) => i.id !== entry.id), entry])
                 .then((saved) => {
                   if (saved) setEditor(null);
+                  else setEditError("Could not save the login. Check browser storage or reload if another tab made changes.");
                 });
             }}
           >
@@ -332,14 +355,14 @@ function VaultContents({ vault }: { vault: Vault }) {
               <button
                 type="submit"
                 className={primaryClass}
-                disabled={vault.busy}
+                disabled={busy}
               >
-                {vault.busy ? "Saving…" : "Save login"}
+                {busy ? "Saving…" : "Save login"}
               </button>
               <button
                 type="button"
                 className={secondaryClass}
-                disabled={vault.busy}
+                disabled={busy}
                 onClick={() => setEditor(null)}
               >
                 Cancel

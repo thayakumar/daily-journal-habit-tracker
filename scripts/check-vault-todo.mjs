@@ -37,6 +37,7 @@ for (const kind of ["personal", "wishlist", "grocery", "watch"])
     w.items.push({
       id: `${kind}-${i}`,
       kind,
+      priority: i,
       text: `${kind} item ${i}`,
       done: false,
       created: new Date().toISOString().slice(0, 10),
@@ -123,6 +124,7 @@ try {
     await section
       .getByRole("button", { name: `Move ${kind} item 3 up`, exact: true })
       .click();
+    await section.locator("li").nth(1).getByText(`${kind} item 3`,{exact:true}).waitFor({timeout:4000});
     const texts = await section.locator("li p").allTextContents();
     assert.ok(
       texts.indexOf(`${kind} item 3`) < texts.indexOf(`${kind} item 2`),
@@ -143,6 +145,7 @@ try {
     .filter({ has: page.locator('a[href="#personal"]') });
   assert.equal(await group.count(), 1);
   await page.goto(base+"#vault");
+  await page.getByRole("button",{name:"Connect previous vault",exact:true}).click();
   await page.getByLabel("Existing vault password",{exact:true}).fill("wrong master password");
   await page.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
   await page.getByRole("alert").waitFor();
@@ -178,15 +181,62 @@ try {
   await page.getByLabel("Login password",{exact:true}).fill("updated-synthetic-password");
   await page.getByRole("button",{name:"Save login",exact:true}).click();
   await page.getByRole("dialog").waitFor({state:"hidden"});
-  for(const width of [360,390,768,1280]){await page.setViewportSize({width,height:950});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+  for (const width of [360, 390, 768, 1280]) {
+    await page.setViewportSize({width,height:950});
+    // Wait for the responsive sidebar padding transition before measuring overflow.
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, {timeout: 3000});
+  }
   await mkdir("work/vault-todo",{recursive:true});
   await page.screenshot({path:"work/vault-todo/vault.png",fullPage:true});
-  const otherContext=await browser.newContext();await otherContext.route("https://vault.test/**",routeApi);
+  const otherContext=await browser.newContext({viewport:{width:360,height:844}});await otherContext.route("https://vault.test/**",routeApi);
   const second=await otherContext.newPage();await second.goto(base+"#vault");
+  // A second browser gets an isolated list without submitting credentials or replacing the cloud copy.
+  const cloudRow = () => f.db.prepare("SELECT * FROM kv_state WHERE key='login-vault'").get();
+  const original = cloudRow();
+  await second.getByText("Saved only in this browser",{exact:true}).waitFor();
+  await second.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, {timeout: 3000});
+  assert.equal(await second.getByLabel("Existing vault password",{exact:true}).count(),0);
+  assert.equal(await second.getByRole("heading",{name:"QA Bank",exact:true}).count(),0);
+  await second.getByRole("button",{name:"Add login",exact:true}).click();
+  await second.getByLabel("Service / account name",{exact:true}).fill("Browser test");
+  await second.getByLabel("Login password",{exact:true}).fill("synthetic-browser-secret");
+  await second.getByRole("button",{name:"Save login",exact:true}).click();
+  await second.getByRole("heading",{name:"Browser test",exact:true}).waitFor();
+  offline=true;
+  await second.reload();
+  await second.getByRole("heading",{name:"Browser test",exact:true}).waitFor();
+  assert.equal(await second.getByLabel("Password for Browser test",{exact:true}).inputValue(),"synthetic-browser-secret");
+  offline=false;
+  await second.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await second.reload();
+  await second.getByRole("heading",{name:"Browser test",exact:true}).waitFor();
+  assert.deepEqual(cloudRow(),original);
+  assert.equal(await second.evaluate(()=>localStorage.getItem("login-vault.encrypted.v1")),null);
+  const storedList = await second.evaluate(async () => {
+    const openDB = indexedDB.open("my-space-vault-device");
+    return new Promise((resolve,reject)=>{
+      openDB.onerror=()=>reject(openDB.error);
+      openDB.onsuccess=()=>{
+        const db=openDB.result;
+        const req=db.transaction("access").objectStore("access").get("browser-only-v1");
+        req.onsuccess=()=>{resolve(JSON.stringify(req.result));db.close();};
+        req.onerror=()=>reject(req.error);
+      };
+    });
+  });
+  assert.ok(!storedList.includes("synthetic-browser-secret") && !storedList.includes("Browser test"));
+  assert.ok(outbound.every(body=>!body.includes("synthetic-browser-secret") && !body.includes("Browser test")));
+  await second.getByRole("button",{name:"Connect previous vault",exact:true}).click();
   await second.getByLabel("Existing vault password",{exact:true}).fill(master);
   await second.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
   await second.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
   await second.reload();await second.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  await second.getByRole("button",{name:"Open browser-only logins"}).click();
+  await second.getByRole("heading",{name:"Browser test",exact:true}).waitFor();
+  assert.equal(await second.getByRole("heading",{name:"QA Bank",exact:true}).count(),0);
+  await second.getByRole("button",{name:"Open connected vault"}).click();
+  await second.getByRole("heading",{name:"QA Bank",exact:true}).waitFor();
+  assert.equal(await second.getByRole("heading",{name:"Browser test",exact:true}).count(),0);
   second.on("dialog",dialog=>dialog.accept());
   await second.getByRole("button",{name:"Delete QA Bank",exact:true}).click();
   await second.getByText("Your vault is empty. Add your first login.").waitFor();
@@ -203,13 +253,7 @@ try {
   await page.goto(base + "#personal");
   await page.setViewportSize({ width: 360, height: 950 });
   await page.getByRole("heading", { name: "Todo list", exact: true }).waitFor();
-  assert.equal(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth + 1,
-    ),
-    true,
-    "Todo mobile overflow",
-  );
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, {timeout: 3000});
   await page
     .getByRole("button", { name: "Edit personal edited", exact: true })
     .click();
@@ -229,6 +273,7 @@ try {
   // Idle time no longer locks the vault, including while a save is in flight.
   const lateContext=await browser.newContext();await lateContext.route("https://vault.test/**",routeApi);
   const late=await lateContext.newPage();await late.goto(base+"#vault");
+  await late.getByRole("button",{name:"Connect previous vault",exact:true}).click();
   await late.getByLabel("Existing vault password",{exact:true}).fill(master);
   await late.getByRole("button",{name:"Keep my saved logins",exact:true}).click();
   await late.getByRole("button",{name:"Add login",exact:true}).waitFor();
@@ -275,6 +320,7 @@ try {
         wrongPassword: true,
         plaintextAbsentFromStorageAndRequests: true,
         secondDevice: true,
+        browserListIsolation: true,
         conflict: true,
         offlineReloadPreserved: true,
         noIdleLock: true,

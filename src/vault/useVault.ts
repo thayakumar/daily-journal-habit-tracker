@@ -9,7 +9,7 @@ import {
   type VaultKeys,
 } from "./crypto";
 import { readRemoteVault, saveRemoteVault, vaultInfo } from "./api";
-import { deviceVaultKeys, rememberVaultKeys } from "./device-access";
+import { deviceVaultKeys, rememberVaultKeys, readBrowserList, writeBrowserList, type BrowserList } from "./device-access";
 export const VAULT_CACHE_KEY = "login-vault.encrypted.v1";
 interface Cache {
   envelope: VaultEnvelope;
@@ -42,6 +42,7 @@ export function useVault(cloudEnabled: boolean) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(true);
+  const [browserList, setBrowserList] = useState<BrowserList | null>(null);
   const [needsConnection, setNeedsConnection] = useState(false);
   const epoch = useRef(0);
   const lock = useCallback(() => {
@@ -56,7 +57,14 @@ export function useVault(cloudEnabled: boolean) {
     const ticket = ++epoch.current;
     setOpening(true);setBusy(true);setError("");
     try {
-      let keys = await deviceVaultKeys(), local = cached();
+      const [deviceKeys, list] = await Promise.all([deviceVaultKeys(), readBrowserList()]);
+      if (ticket !== epoch.current) return;
+      setBrowserList(list);
+      if (!deviceKeys && list) {
+        setNeedsConnection(true);
+        return;
+      }
+      let keys = deviceKeys, local = cached();
       let remote;
       try { remote = cloudEnabled ? await vaultInfo() : null; }
       catch { if (!local) throw Error("Connect to the internet to load your saved logins."); }
@@ -236,6 +244,24 @@ export function useVault(cloudEnabled: boolean) {
       if (ticket === epoch.current) setBusy(false);
     }
   },[session,busy,cloudEnabled]);
+  async function saveBrowserList(entries: VaultEntry[]) {
+    if (busy) return false;
+    const ticket = epoch.current;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await writeBrowserList(entries, browserList?.revision ?? "");
+      if (ticket !== epoch.current) return false;
+      setBrowserList(updated);
+      return true;
+    } catch (e) {
+      if (ticket === epoch.current)
+        setError(e instanceof Error ? e.message : "Could not save this list.");
+      return false;
+    } finally {
+      if (ticket === epoch.current) setBusy(false);
+    }
+  }
   async function sync() {
     if (session) await save(session.entries);
   }
@@ -301,6 +327,8 @@ export function useVault(cloudEnabled: boolean) {
     session,
     opening,
     needsConnection,
+    browserList,
+    saveBrowserList,
     retryOpen: openDevice,
     loadLatest,
     busy,
