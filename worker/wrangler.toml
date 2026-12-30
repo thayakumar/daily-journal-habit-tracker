@@ -8,5 +8,3 @@ crons = ["*/15 * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://thayakumar.github.io"
-# SHA-256 of the random 256-bit private-link key. The key itself is never committed.
-VAULT_LINK_HASH = "e4d53bd4d65bd63f73f6b3e1b60e36abce4db1f03d19c8d4851e7d4f8ebca1e7"

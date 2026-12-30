@@ -146,6 +146,7 @@ export type Tab = NavEntry["id"];
 
 export function currentTab(): Tab {
   const id = window.location.hash.slice(1);
+  if (id.startsWith("vault-key=")) return "vault"; // Links from the short-lived keyed version.
   return NAV.some((n) => n.id === id) ? (id as Tab) : "overview";
 }
 

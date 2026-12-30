@@ -1,11 +1,10 @@
 import { isVaultEntries } from "../../src/vault/crypto.ts";
 import { jsonResponse, type WorkerEnv } from "./http.ts";
-import { sha256Hex } from "./state.ts";
 import { TursoClient } from "./turso.ts";
 
 const ROW = "shared-logins";
 
-/** Plain-text login list shared by every device that has the owner's private link. */
+/** Plain-text login list shared by every device, open without a key by owner decision. */
 export async function handleLoginsRequest(
   request: Request,
   env: WorkerEnv,
@@ -15,20 +14,13 @@ export async function handleLoginsRequest(
   const fail = (error: string, status: number, code = "") =>
     jsonResponse({ success: false, error, code }, origin, status);
   if (request.method !== "POST") return fail("Method not allowed", 405);
-  if (!/^[0-9a-f]{64}$/.test(env.VAULT_LINK_HASH ?? ""))
-    return fail("The shared login list is not set up yet.", 503);
   let input: Record<string, unknown> | null;
   try {
     input = (await request.json()) as Record<string, unknown> | null;
   } catch {
     return fail("Invalid request", 400);
   }
-  // Only the key's digest is configured, so the public repo never holds the key.
-  if (
-    typeof input?.key !== "string" ||
-    (await sha256Hex(input.key)) !== env.VAULT_LINK_HASH
-  )
-    return fail("This private link is not correct.", 401, "BAD_LINK");
+  if (!input || typeof input !== "object") return fail("Invalid request", 400);
 
   const db = new TursoClient(
     env.TURSO_DATABASE_URL,

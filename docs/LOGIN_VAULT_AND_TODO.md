@@ -10,11 +10,11 @@ Priority 1 is the first item in the current filtered list. Arrows exchange the i
 
 ## Shared logins (main Login Vault page)
 
-One list, the same on every device. There is no vault password and no encryption: records are stored as readable JSON in the `shared-logins` row of the Turso database.
+One list, the same on every device. Open the site on any device and the list is there: no password, link, sign-in or encryption.
 
-Open the private link (`…/#vault-key=<key>`) once on each device. The browser remembers it, and **Copy link for another device** copies it again. Anyone with the link can read and change the list, so treat it like a password. The list needs an internet connection.
+**Anyone who opens the site or calls the API can read, change or delete these logins.** This is an explicit owner decision.
 
-`POST /logins` checks the key against `VAULT_LINK_HASH` in `worker/wrangler.toml`, the SHA-256 of a random 256-bit key. The key itself is never committed. To replace a leaked link, generate a new random 32-byte base64url key, put its SHA-256 there and push. Saves use a revision check so devices cannot silently overwrite each other. The row is excluded from `getAll`, planner exports, Sheets and MCP.
+Records are readable JSON in the `shared-logins` row of the Turso database, served by `POST /logins`. Saves use a revision check so devices cannot silently overwrite each other. The row is excluded from `getAll`, planner exports, Sheets and MCP. The list needs an internet connection.
 
 Logins from the earlier browser-only list are copied in once per browser; the originals stay in place.
 

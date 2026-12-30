@@ -336,8 +336,8 @@ export function SettingsPanel({
           )}
           <p className="mt-3 text-xs leading-relaxed text-[#6E6358]">
             Keep a backup before clearing browser data or switching devices.
-            Planner backups exclude Login Vault. After clearing site data, open
-            your private link again to see your logins.
+            Planner backups exclude Login Vault. Logins on the main vault page
+            are stored online and stay available after clearing site data.
           </p>
         </Card>
       </div>
