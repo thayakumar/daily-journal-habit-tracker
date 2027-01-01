@@ -275,7 +275,7 @@ test("opening anchors, drafts, closure and precision preserve financial history"
   l = post(l, "income", 1, "bank", { status: "draft", date: "2027-01-01" });
   assert.equal(balance(l, "bank"), 1000);
   assert.throws(
-    () => post(l, "income", 1, "bank", { date: "2027-01-01" }),
+    () => post(l, "income", 1, "bank", { date: "2027-03-01" }),
     /today/,
   );
   assert.throws(

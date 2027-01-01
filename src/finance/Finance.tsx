@@ -1,6 +1,7 @@
 import { syncRecurringBills } from "./subscription-bills";
 import { emptyPortfolio } from "./portfolio-model";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ledgerBalancesDue, withLedger } from "./ledger/workspace";
 import { LedgerWorkspace } from "./ledger/LedgerWorkspace";
 import { MonthlyBudget } from "./MonthlyBudget";
 import { Portfolio } from "./Portfolio";
@@ -55,6 +56,20 @@ function FinanceRoom({
       ? chosenId
       : (current?.id ?? "");
   const cycle = cycles.find((c) => c.id === selectedId);
+  // Upcoming transactions reach current balances once their day arrives.
+  const balancesDue = !initialLoading && ledgerBalancesDue(data, today);
+  useEffect(() => {
+    if (!balancesDue) return;
+    try {
+      update((s) =>
+        s.financeLedger && ledgerBalancesDue(s, today)
+          ? withLedger(s, s.financeLedger, today)
+          : s,
+      );
+    } catch {
+      // Saved records stay unchanged; the next explicit save reports the problem.
+    }
+  }, [balancesDue, today, update]);
   function saveCycle(s: Workspace) {
     if(!cycle)return s;
     const original=s.financePlanning??emptyPlanning();

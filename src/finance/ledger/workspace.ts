@@ -4,10 +4,38 @@ import { emptyPortfolio } from "../portfolio-model.ts";
 import type { Workspace } from "../../workspace/model.ts";
 import { type FinanceLedger, isLiability } from "./model.ts";
 import { accountBalance } from "./calculations.ts";
+import { todayMYT } from "./actions.ts";
+/** Date of the newest event that has already happened; upcoming entries do not affect current balances. */
+function balanceDate(ledger: FinanceLedger, account: FinanceLedger["accounts"][number], today: string) {
+  return ledger.transactions.reduce(
+    (d, t) =>
+      t.status === "posted" &&
+      t.balanceMode === "apply" &&
+      t.date <= today &&
+      t.date > d &&
+      t.postings.some((x) => x.accountId === account.id)
+        ? t.date
+        : d,
+    account.openingDate,
+  );
+}
+/** True when an upcoming transaction's day has arrived since balances were last projected. */
+export function ledgerBalancesDue(workspace: Workspace, today = todayMYT()): boolean {
+  const ledger = workspace.financeLedger,
+    p = workspace.financePortfolio;
+  if (!ledger || !p) return false;
+  return ledger.accounts.some((a) => {
+    const saved = isLiability(a)
+      ? p.debtSnapshots.find((s) => s.id === `ledger:debt:${a.id}`)
+      : p.snapshots.find((s) => s.id === `ledger:balance:${a.id}`);
+    return !!saved && saved.date !== balanceDate(ledger, a, today);
+  });
+}
 /** New accounts share stable Portfolio IDs. Existing accounts require reviewed adoption. */
 export function withLedger(
   workspace: Workspace,
   ledger: FinanceLedger,
+  today = todayMYT(),
 ): Workspace {
   ledger = structuredClone(ledger);
   const p = structuredClone(workspace.financePortfolio ?? emptyPortfolio());
@@ -89,18 +117,9 @@ export function withLedger(
     const debt = p.loans.find((x) => x.id === a.loanId);
     if (debt) debt.name = a.name;
 
-    const events = ledger.transactions.filter(
-      (t) =>
-        t.status === "posted" &&
-        t.balanceMode === "apply" &&
-        t.postings.some((x) => x.accountId === a.id),
-    );
-    const date = events.reduce(
-      (d, t) => (t.date > d ? t.date : d),
-      a.openingDate,
-    );
+    const date = balanceDate(ledger, a, today);
     const value = accountBalance(ledger, a, date) / 100;
-    if (value < 0 && a.kind !== "credit")
+    if ((value < 0 || accountBalance(ledger, a) < 0) && a.kind !== "credit")
       throw Error(
         "This account would be overdrawn. Review the opening balance or record its overdraft as borrowing before posting this event.",
       );
@@ -203,12 +222,6 @@ export function withLedger(
       });
     }
   }
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kuala_Lumpur",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
   return {
     ...workspace,
     ...(ledger.deletedTransactionIds?.length?{financeLegacyHistory:scrubTransactionCopies(workspace.financeLegacyHistory??[],ledger.deletedTransactionIds) as Workspace["financeLegacyHistory"]}:{}),

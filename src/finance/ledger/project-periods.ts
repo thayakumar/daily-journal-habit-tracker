@@ -131,6 +131,7 @@ export function projectLedgerPeriods(
     (t) =>
       t.status === "posted" &&
       t.balanceMode === "apply" &&
+      t.date <= today &&
       t.kind !== "adjustment",
   )) {
     t.postings.forEach((posting, index) => {

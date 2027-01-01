@@ -46,6 +46,12 @@ export function todayMYT() {
     day: "2-digit",
   }).format(new Date());
 }
+/** Upcoming entries are allowed for the next salary cycle; the cap only catches mistyped years. */
+export function latestEntryDate(today: string) {
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 62);
+  return d.toISOString().slice(0, 10);
+}
 function minor(value: unknown, positive = false): asserts value is number {
   if (!Number.isSafeInteger(value) || (positive && Number(value) <= 0))
     throw Error("Use a valid integer-sen amount.");
@@ -112,9 +118,9 @@ function transaction(
   needed(draft.description, "Description");
   if (
     !ledgerDate(draft.date) ||
-    (draft.status !== "draft" && draft.date > today)
+    (draft.status !== "draft" && draft.date > latestEntryDate(today))
   )
-    throw Error("Actual transactions need a valid date no later than today.");
+    throw Error("Choose a valid date, up to two months after today.");
   minor(draft.amountMinor, draft.kind !== "adjustment");
   const a = isEffective(ledger, draft.accountId, draft.date),
     amount = draft.amountMinor;

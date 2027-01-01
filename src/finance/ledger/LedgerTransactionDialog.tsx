@@ -4,6 +4,7 @@ import { FileUp, Plus, Trash2, Tag } from "lucide-react";
 import { EntryCard } from "./EntryCard";
 import { CategoryChoice } from "./CategoryChoice";
 import { occurrenceResult, accountBalance } from "./calculations";
+import { latestEntryDate } from "./actions";
 import { Dialog } from "../../workspace/Dialog";
 import {
   Field,
@@ -361,7 +362,8 @@ export function LedgerTransactionDialog({
               className={inputClass}
               type="date"
               required
-              max={draft.status === "posted" ? localDate() : undefined}
+              min={inline ? start : undefined}
+              max={draft.status === "posted" ? (inline && end) || latestEntryDate(localDate()) : undefined}
               value={draft.date}
               onChange={(e) => setDraft({ ...draft, date: e.target.value })}
             />

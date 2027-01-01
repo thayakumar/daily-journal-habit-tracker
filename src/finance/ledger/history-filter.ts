@@ -1,4 +1,5 @@
 import { accountBalance } from "./calculations.ts";
+import { todayMYT } from "./actions.ts";
 import {
   moneyMinor,
   type FinanceLedger,
@@ -293,7 +294,7 @@ export function buildAccountHistory(
   });
 
   const rows = chronologicalRows.reverse();
-  const currentBalanceMinor = accountBalance(ledger, account);
+  const currentBalanceMinor = accountBalance(ledger, account, todayMYT());
 
   return {
     account,
