@@ -63,8 +63,7 @@ export function LedgerWorkspace({
   const [entryVersion,setEntryVersion] = useState(0);
   const [savedNotice,setSavedNotice] = useState("");
   const from = start ?? localDate().slice(0, 7) + "-01",
-    to = end ?? localDate(),
-    balanceDay = to > localDate() ? localDate() : to;
+    to = end ?? localDate();
   const choices = entryLedger(ledger, data.financePlanning, data.financePortfolio);
   const cycleId = data.financePlanning?.cycles.find(c => c.start === from && c.end === to)?.id;
   const commitmentIds = (data.financePlanning?.rows ?? []).filter(r => r.kind === "commitment" && r.cycleId === cycleId).map(r => `plan:${r.id}`);
@@ -79,7 +78,7 @@ export function LedgerWorkspace({
     ]);
     setEdit(undefined);
     if(!isEdit)setEntryVersion(v=>v+1);
-    setSavedNotice(isEdit?"Transaction updated. Your history and balances are updated.":draft.date>localDate()?`Transaction saved. Your balance will change on ${draft.date}.`:"Transaction saved. Your history and balances are updated.");
+    setSavedNotice(isEdit?"Transaction updated. Your history and balances are updated.":"Transaction saved. Your history and balances are updated.");
   }
   function act(action: LedgerAction) {
     const next = applyLedgerAction(ledger, action);
@@ -254,9 +253,7 @@ export function LedgerWorkspace({
                   {a.name}
                 </button>{" "}
                 ·{" "}
-                {a.openingDate > balanceDay
-                  ? "No reviewed balance for this date"
-                  : moneyMinor(accountBalance(ledger, a, balanceDay))}
+                {moneyMinor(accountBalance(ledger, a))}
               </strong>
               <p className="text-base">
                 {a.kind} · opening {moneyMinor(a.openingMinor)} on{" "}

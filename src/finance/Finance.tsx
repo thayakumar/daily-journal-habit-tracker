@@ -56,7 +56,7 @@ function FinanceRoom({
       ? chosenId
       : (current?.id ?? "");
   const cycle = cycles.find((c) => c.id === selectedId);
-  // Upcoming transactions reach current balances once their day arrives.
+  // Refresh saved Portfolio balances that lag behind the transactions.
   const balancesDue = !initialLoading && ledgerBalancesDue(data, today);
   useEffect(() => {
     if (!balancesDue) return;

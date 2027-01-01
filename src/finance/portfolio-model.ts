@@ -407,13 +407,20 @@ export function portfolioCycleError(
     return "Loan balances must use a date up to today.";
   return "";
 }
+/** A derived cycle closing excludes upcoming entries, so the same day's live ledger balance replaces it. */
+function preferLiveBalance<T extends { id: string; date: string }>(rows: T[]): T | undefined {
+  const top = rows[0];
+  return top?.id.startsWith("ledger:period:")
+    ? (rows.find((r) => r.date === top.date && /^ledger:(balance|debt|credit):/.test(r.id)) ?? top)
+    : top;
+}
 export function latestSnapshot(
   p: FinancePortfolio,
   accountId: string,
   cycleId?: string,
   phase?: Phase,
 ) {
-  return p.snapshots
+  return preferLiveBalance(p.snapshots
     .filter(
       (s) =>
         !s.supersededBy && s.accountId === accountId &&
@@ -426,7 +433,7 @@ export function latestSnapshot(
         b.updatedAt.localeCompare(a.updatedAt) ||
         { opening: 0, current: 1, closing: 2 }[b.phase] -
           { opening: 0, current: 1, closing: 2 }[a.phase],
-    )[0];
+    ));
 }
 export function latestDebt(
   p: FinancePortfolio,
@@ -434,7 +441,7 @@ export function latestDebt(
   cycleId?: string,
   phase?: Phase,
 ) {
-  return p.debtSnapshots
+  return preferLiveBalance(p.debtSnapshots
     .filter(
       (s) =>
         !s.supersededBy && s.loanId === loanId &&
@@ -447,7 +454,7 @@ export function latestDebt(
         b.updatedAt.localeCompare(a.updatedAt) ||
         { opening: 0, current: 1, closing: 2 }[b.phase] -
           { opening: 0, current: 1, closing: 2 }[a.phase],
-    )[0];
+    ));
 }
 export function loanCurrentBalance(p: FinancePortfolio, l: PortfolioLoan) {
   const s = latestDebt(p, l.id);

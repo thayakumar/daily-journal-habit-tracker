@@ -5,30 +5,33 @@ import type { Workspace } from "../../workspace/model.ts";
 import { type FinanceLedger, isLiability } from "./model.ts";
 import { accountBalance } from "./calculations.ts";
 import { todayMYT } from "./actions.ts";
-/** Date of the newest event that has already happened; upcoming entries do not affect current balances. */
+/** Every saved entry counts immediately. Its snapshot is dated today at the latest, because Portfolio rejects future dates. */
 function balanceDate(ledger: FinanceLedger, account: FinanceLedger["accounts"][number], today: string) {
-  return ledger.transactions.reduce(
+  const latest = ledger.transactions.reduce(
     (d, t) =>
       t.status === "posted" &&
       t.balanceMode === "apply" &&
-      t.date <= today &&
       t.date > d &&
       t.postings.some((x) => x.accountId === account.id)
         ? t.date
         : d,
     account.openingDate,
   );
+  return latest > today ? today : latest;
 }
-/** True when an upcoming transaction's day has arrived since balances were last projected. */
+/** True when saved Portfolio balances no longer match the transactions. */
 export function ledgerBalancesDue(workspace: Workspace, today = todayMYT()): boolean {
   const ledger = workspace.financeLedger,
     p = workspace.financePortfolio;
   if (!ledger || !p) return false;
   return ledger.accounts.some((a) => {
-    const saved = isLiability(a)
-      ? p.debtSnapshots.find((s) => s.id === `ledger:debt:${a.id}`)
-      : p.snapshots.find((s) => s.id === `ledger:balance:${a.id}`);
-    return !!saved && saved.date !== balanceDate(ledger, a, today);
+    const value = accountBalance(ledger, a) / 100;
+    if (isLiability(a)) {
+      const debt = p.debtSnapshots.find((s) => s.id === `ledger:debt:${a.id}`);
+      return !!debt && (debt.balance !== Math.max(0, value) || debt.date !== balanceDate(ledger, a, today));
+    }
+    const saved = p.snapshots.find((s) => s.id === `ledger:balance:${a.id}`);
+    return !!saved && (saved.value !== value || saved.date !== balanceDate(ledger, a, today));
   });
 }
 /** New accounts share stable Portfolio IDs. Existing accounts require reviewed adoption. */
@@ -118,8 +121,8 @@ export function withLedger(
     if (debt) debt.name = a.name;
 
     const date = balanceDate(ledger, a, today);
-    const value = accountBalance(ledger, a, date) / 100;
-    if ((value < 0 || accountBalance(ledger, a) < 0) && a.kind !== "credit")
+    const value = accountBalance(ledger, a) / 100;
+    if (value < 0 && a.kind !== "credit")
       throw Error(
         "This account would be overdrawn. Review the opening balance or record its overdraft as borrowing before posting this event.",
       );

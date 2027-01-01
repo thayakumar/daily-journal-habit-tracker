@@ -36,7 +36,7 @@ export function financeOptions(w:Workspace,today:string,cycleId?:string){
  return {date:today,timezone:"Asia/Kuala_Lumpur",amountUnit:"MYR integer sen: RM1.00 = 100. Portfolio/budget collection amounts remain RM decimals.",cycle:cycle??null,cycles:plan.cycles,
   supportedTransactionTypes:CURRENT_TRANSACTION_KINDS.map(kind=>({kind,label:TRANSACTION_NAMES[kind],...fields[kind]})),
   commonRequiredFields:["id: stable unique transaction ID","requestId: stable unique retry ID","kind","date","description","amountMinor","accountId"],
-  accounts:choices.accounts, accountBalances:choices.accounts.map(a=>({id:a.id,date:today,balanceMinor:accountBalance(choices,a,today),kind:a.kind})),
+  accounts:choices.accounts, accountBalances:choices.accounts.map(a=>({id:a.id,date:today,balanceMinor:accountBalance(choices,a),kind:a.kind})),
   goalAllocationAvailability:(w.financePortfolio?.accounts??[]).map(a=>({accountId:a.id,availableAmount:Math.max(0,(latestSnapshot(w.financePortfolio!,a.id)?.value??0)-(w.financePortfolio?.allocations??[]).filter(v=>v.accountId===a.id).reduce((sum,v)=>sum+v.amount,0))})),
   categories:choices.categories.filter(c=>!c.archived),budgets:choices.budgets.filter(b=>cycle&&b.cycleId===cycle.id&&!b.archived),
   commitments:choices.occurrences.filter(o=>cycle&&o.cycleId===cycle.id&&o.state==="scheduled"),

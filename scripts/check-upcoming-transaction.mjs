@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';import {createServer} from 'vite';import fs from 'node:fs/promises';import assert from 'node:assert/strict';
-// A salary cycle starting tomorrow must accept entries, and tomorrow's payment must reach the balance tomorrow.
+// A salary cycle starting tomorrow must accept entries, and every balance must include them immediately.
 const dir='work/upcoming-transaction';await fs.mkdir(dir,{recursive:true});
 await fs.writeFile(`${dir}/index.html`,'<html><body><div id="root"></div><script type="module" src="./harness.tsx"></script></body></html>');
 await fs.writeFile(`${dir}/harness.tsx`,`import React,{useState,useCallback} from 'react';import {createRoot} from 'react-dom/client';import Finance from '../../src/finance/Finance';import {createWorkspace} from '../../src/workspace/model';import {emptyPortfolio} from '../../src/finance/portfolio-model';import {emptyLedger} from '../../src/finance/ledger/model';import {applyLedgerAction} from '../../src/finance/ledger/actions';import {withLedger} from '../../src/finance/ledger/workspace';import '../../src/index.css';
@@ -16,8 +16,8 @@ try{
  const date=p.getByLabel('Transaction date',{exact:true});assert.equal(await date.inputValue(),'2027-01-02');assert.equal(await date.getAttribute('max'),'2027-02-01');
  await p.getByLabel('Transaction description').fill('Upcoming purchase');await p.getByLabel('Transaction amount (RM)',{exact:true}).fill('2221.85');
  await p.getByRole('group',{name:'Expense category',exact:true}).getByRole('button',{name:'Groceries',exact:true}).dispatchEvent('click');
- await p.getByRole('button',{name:'Save transaction',exact:true}).dispatchEvent('click');await p.getByRole('row').filter({hasText:'Upcoming purchase'}).waitFor();await p.getByText('Your balance will change on 2027-01-02.').waitFor();
- assert.equal(await balance(p),5000);await p.close();
+ await p.getByRole('button',{name:'Save transaction',exact:true}).dispatchEvent('click');await p.getByRole('row').filter({hasText:'Upcoming purchase'}).waitFor();assert.equal(await balance(p),2778.15);
+ await p.getByRole('tab',{name:'Portfolio',exact:true}).dispatchEvent('click');await p.locator('#finance-portfolio').getByText('2,778.15').first().waitFor();await p.close();
  p=await open('2027-01-02T01:00:00Z');await p.waitForFunction(()=>window.state.financePortfolio.snapshots.find(s=>s.id==='ledger:balance:mae').value===2778.15);
- await p.waitForTimeout(1000);const renders=await p.evaluate(()=>window.renders);assert.ok(renders<10,`Render loop: ${renders}`);assert.deepEqual(errors,[]);console.log('Upcoming transaction: saved on 1 Jan, balance changed on 2 Jan.');
+ await p.waitForTimeout(1000);const renders=await p.evaluate(()=>window.renders);assert.ok(renders<10,`Render loop: ${renders}`);assert.deepEqual(errors,[]);console.log('Upcoming transaction: saved on 1 Jan, shown in Portfolio immediately, unchanged on 2 Jan.');
 }finally{await browser?.close();await server.close();}
